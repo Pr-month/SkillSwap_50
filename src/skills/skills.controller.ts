@@ -80,4 +80,14 @@ export class SkillsController {
   ): Promise<{ id: number }> {
     return this.skillsService.remove(id, req.user.sub);
   }
+
+  @Post(':id/favorite')
+  @UseGuards(AccessTokenGuard)
+  async addToFavorite(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request & { user: JwtPayload },
+  ): Promise<PaginatedSkillsResponseDto> {
+    const skill = await this.skillsService.addToFavorite(id, req.user.sub);
+    return { skills: [skill], total: 1, offset: 0, limit: 1 };
+  }
 }
