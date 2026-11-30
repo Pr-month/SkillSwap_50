@@ -1,13 +1,14 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
-  UseGuards,
+  Get,
+  Param,
   ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
 } from '@nestjs/common';
 import { CitiesService } from './cities.service';
 import { CreateCityDto } from './dto/create-city.dto';
@@ -16,6 +17,7 @@ import { AccessTokenGuard } from '../auth/access-token.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { UserRole } from '../users/users.enums';
+import { FindCitiesQueryDto } from './dto/find-cities-query.dto';
 
 @Controller('cities')
 export class CitiesController {
@@ -27,8 +29,8 @@ export class CitiesController {
   }
 
   @Get()
-  findAll() {
-    return this.citiesService.findAll();
+  findAll(@Query() query: FindCitiesQueryDto) {
+    return this.citiesService.findAll(query);
   }
 
   @Get(':id')

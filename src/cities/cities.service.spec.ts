@@ -1,7 +1,7 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { CitiesService } from './cities.service';
 import { NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { CitiesService } from './cities.service';
 import { City } from './entities/city.entity';
 
 describe('CitiesService', () => {
