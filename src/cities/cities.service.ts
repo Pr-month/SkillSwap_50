@@ -15,8 +15,9 @@ export class CitiesService {
     private readonly citiesRepository: Repository<City>,
   ) {}
 
-  create(createCityDto: CreateCityDto) {
-    return 'This action adds a new city';
+  async create(createCityDto: CreateCityDto): Promise<City> {
+    const city = this.citiesRepository.create({ name: createCityDto.name });
+    return this.citiesRepository.save(city);
   }
 
   findAll(query: FindCitiesQueryDto): Promise<City[]> {
