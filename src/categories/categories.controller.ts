@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -34,7 +35,7 @@ export class CategoriesController {
     return this.categoriesService.create(dto);
   }
 
-  @Patch()
+  @Patch(':id')
   @UseGuards(AccessTokenGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   update(
@@ -42,5 +43,12 @@ export class CategoriesController {
     @Body() dto: UpdateCategoryDto,
   ) {
     return this.categoriesService.update(id, dto);
+  }
+
+  @Delete(':id')
+  @UseGuards(AccessTokenGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  remove(@Param('id', ParseIntPipe) id: number): Promise<{ id: number }> {
+    return this.categoriesService.remove(id);
   }
 }
