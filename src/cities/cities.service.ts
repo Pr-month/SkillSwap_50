@@ -34,7 +34,7 @@ export class CitiesService {
     return `This action returns a #${id} city`;
   }
 
-  update(id: number, updateCityDto: UpdateCityDto) {
+  update(id: number, _updateCityDto: UpdateCityDto) {
     return `This action updates a #${id} city`;
   }
 
