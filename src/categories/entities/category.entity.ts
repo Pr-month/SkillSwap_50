@@ -7,22 +7,25 @@ import {
 } from 'typeorm';
 import { Skill } from '../../skills/entities/skill.entity';
 
+/** Категория навыков; подкатегории ссылаются на родительскую запись. */
 @Entity('categories')
 export class Category {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ type: 'text', unique: true })
+  /** Название категории или подкатегории. */
+  @Column({ type: 'varchar', length: 100 })
   name!: string;
 
-  @OneToMany(() => Skill, (skill) => skill.category)
-  skills!: Skill[];
-
+  /** Родительская категория; у корневых категорий равна null. */
   @ManyToOne(() => Category, (category) => category.children, {
     nullable: true,
     onDelete: 'RESTRICT',
   })
   parent!: Category | null;
+
+  @OneToMany(() => Skill, (skill) => skill.category)
+  skills!: Skill[];
 
   @OneToMany(() => Category, (category) => category.parent)
   children!: Category[];
