@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
 import { City } from './entities/city.entity';
@@ -37,7 +37,13 @@ export class CitiesService {
     return `This action updates a #${id} city`;
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} city`;
+  async remove(id: number): Promise<{ id: number }> {
+    const result = await this.citiesRepository.delete({ id });
+
+    if (result.affected === 0) {
+      throw new NotFoundException('Город не найден');
+    }
+
+    return { id };
   }
 }
