@@ -1,5 +1,4 @@
 import { Logger } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
@@ -7,13 +6,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { JwtPayload } from '../auth/auth.types';
-
-interface SocketWithUser extends Socket {
-  data: {
-    user?: JwtPayload;
-  };
-}
+import { WsJwtGuard } from './ws-jwt.guard';
 
 @WebSocketGateway({
   cors: { origin: '*' },
@@ -26,27 +19,18 @@ export class NotificationsGateway
 
   private readonly logger = new Logger(NotificationsGateway.name);
 
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(private readonly wsJwtGuard: WsJwtGuard) {}
 
-  async handleConnection(client: SocketWithUser): Promise<void> {
+  async handleConnection(client: Socket): Promise<void> {
     try {
-      const token = client.handshake.query?.token;
-
-      if (typeof token !== 'string' || !token) {
-        throw new Error('No token provided');
-      }
-
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
+      const payload = await this.wsJwtGuard.verify(client);
       const userId = payload.sub;
 
-      client.data.user = payload;
       await client.join(String(userId));
 
       this.logger.log(`Client ${client.id} connected as user ${userId}`);
-    } catch (error) {
-      this.logger.warn(
-        `Connection rejected: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    } catch {
+      this.logger.warn(`Client ${client.id} disconnected: auth failed`);
       client.disconnect(true);
     }
   }

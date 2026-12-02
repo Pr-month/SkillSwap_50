@@ -1,21 +1,20 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { WsException } from '@nestjs/websockets';
 import { Socket } from 'socket.io';
 import { JwtPayload } from '../auth/auth.types';
 
-interface SocketWithUser extends Socket {
-  data: {
-    user?: JwtPayload;
-  };
+export interface AuthenticatedSocketData {
+  user?: JwtPayload;
 }
 
 @Injectable()
-export class WsJwtGuard implements CanActivate {
+export class WsJwtGuard {
+  private readonly logger = new Logger(WsJwtGuard.name);
+
   constructor(private readonly jwtService: JwtService) {}
 
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const client = context.switchToWs().getClient<SocketWithUser>();
+  async verify(client: Socket): Promise<JwtPayload> {
     const token = client.handshake.query?.token;
 
     if (typeof token !== 'string' || !token) {
@@ -24,9 +23,14 @@ export class WsJwtGuard implements CanActivate {
 
     try {
       const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-      client.data.user = payload;
-      return true;
-    } catch {
+      (client.data as AuthenticatedSocketData).user = payload;
+      return payload;
+    } catch (error) {
+      this.logger.warn(
+        `WS auth failed for client ${client.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
       throw new WsException('Unauthorized: invalid token');
     }
   }
