@@ -32,11 +32,6 @@ export class RequestController {
     return this.requestsService.create(req.user.sub, dto);
   }
 
-  @Get()
-  findAll() {
-    return this.requestsService.findAll();
-  }
-
   @Get('incoming')
   @UseGuards(AccessTokenGuard)
   findIncoming(@Req() req: ExpressRequest & { user: JwtPayload }) {
@@ -47,11 +42,6 @@ export class RequestController {
   @UseGuards(AccessTokenGuard)
   findOutgoing(@Req() req: ExpressRequest & { user: JwtPayload }) {
     return this.requestsService.findOutgoing(req.user.sub);
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.requestsService.findOne(+id);
   }
 
   @Patch(':id')
