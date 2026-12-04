@@ -5,8 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsOrder, Repository } from 'typeorm';
+import { FindOptionsOrder, In, Repository } from 'typeorm';
 import { Skill } from './entities/skill.entity';
+import { User } from '../users/entities/user.entity';
 import { CreateSkillDto } from './dto/create-skill.dto';
 import { PaginationQueryDto, SortOrder } from './dto/pagination-query.dto';
 import { SkillResponseDto } from './dto/skill-response.dto';
@@ -17,7 +18,50 @@ export class SkillsService {
   constructor(
     @InjectRepository(Skill)
     private readonly skillsRepository: Repository<Skill>,
+    @InjectRepository(User)
+    private readonly usersRepository: Repository<User>,
   ) {}
+
+  async findSimilarUsers(skillId: number): Promise<User[]> {
+    const skill = await this.skillsRepository.findOne({
+      where: { id: skillId },
+      relations: { category: true, owner: true },
+    });
+
+    if (!skill) {
+      throw new NotFoundException(`Skill with id ${skillId} not found`);
+    }
+
+    const rows = await this.skillsRepository
+      .createQueryBuilder('skill')
+      .select('owner.id', 'ownerId')
+      .innerJoin('skill.owner', 'owner')
+      .innerJoin('skill.category', 'category')
+      .where('category.id = :categoryId', { categoryId: skill.category.id })
+      .andWhere('owner.id != :ownerId', { ownerId: skill.owner.id })
+      .groupBy('owner.id')
+      .orderBy('owner.id', 'ASC')
+      .limit(10)
+      .getRawMany<{ ownerId: number }>();
+
+    const ownerIds = rows.map((row) => row.ownerId);
+    if (ownerIds.length === 0) {
+      return [];
+    }
+
+    return this.usersRepository.find({
+      where: { id: In(ownerIds) },
+      select: {
+        id: true,
+        name: true,
+        about: true,
+        avatar: true,
+        city: { id: true, name: true },
+      },
+      relations: { city: true },
+      order: { id: 'ASC' },
+    });
+  }
 
   async create(
     { name, description, skillImages, categoryId }: CreateSkillDto,
