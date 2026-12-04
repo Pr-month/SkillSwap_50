@@ -11,5 +11,6 @@
   },
   "coverageDirectory": "../coverage",
   "testEnvironment": "node",
-  "setupFiles": ["<rootDir>/setup-e2e.ts"]
+  "setupFiles": ["<rootDir>/setup-e2e.ts"],
+  "globalSetup": "<rootDir>/setup-database.ts"
 }
