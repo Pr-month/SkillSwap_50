@@ -17,7 +17,10 @@
     "test:watch": "jest --config jest.config.ts --watch",
     "test:cov": "jest --config jest.config.ts --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --config jest.config.ts --runInBand",
-    "seed:cities": "ts-node src/database/seeds/cities.seed.ts src/database/data/russian-cities.json",
+    "seed:admin": "ts-node -r tsconfig-paths/register src/database/seeds/admin.seed.ts",
+    "seed:categories": "ts-node -r tsconfig-paths/register src/database/seeds/categories.seed.ts",
+    "seed:cities": "ts-node -r tsconfig-paths/register src/database/seeds/cities.seed.ts src/database/data/russian-cities.json",
+    "seed:users": "ts-node -r tsconfig-paths/register src/database/seeds/users.seed.ts",
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
@@ -28,6 +31,7 @@
     "@nestjs/mapped-types": "2.1.1",
     "@nestjs/passport": "^12.0.1",
     "@nestjs/platform-express": "^11.0.1",
+    "@nestjs/swagger": "^11.4.8",
     "@nestjs/typeorm": "^11.0.3",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
