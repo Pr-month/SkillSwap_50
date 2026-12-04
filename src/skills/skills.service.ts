@@ -166,4 +166,39 @@ export class SkillsService {
 
     return this.toResponse(updatedSkill!);
   }
+
+  async removeFromFavorite(
+    skillId: number,
+    userId: number,
+  ): Promise<SkillResponseDto> {
+    const skill = await this.skillsRepository.findOne({
+      where: { id: skillId },
+      relations: { owner: true, favoritedByUsers: true },
+    });
+
+    if (!skill) {
+      throw new NotFoundException('Навык не найден');
+    }
+
+    const isFavorite = skill.favoritedByUsers.some(
+      (user) => user.id === userId,
+    );
+
+    if (!isFavorite) {
+      throw new NotFoundException('Навык не в избранном');
+    }
+
+    await this.skillsRepository
+      .createQueryBuilder()
+      .relation(Skill, 'favoritedByUsers')
+      .of(skillId)
+      .remove(userId);
+
+    const updatedSkill = await this.skillsRepository.findOne({
+      where: { id: skillId },
+      relations: { owner: true, favoritedByUsers: true },
+    });
+
+    return this.toResponse(updatedSkill!);
+  }
 }
