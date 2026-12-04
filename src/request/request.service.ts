@@ -7,22 +7,21 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Request } from './entities/request.entity';
-import { User } from '../users/entities/user.entity';
 import { Skill } from '../skills/entities/skill.entity';
 import { CreateRequestDto } from './dto/create-request.dto';
 import { UpdateRequestDto } from './dto/update-request.dto';
 import { RequestStatus } from './request.enums';
 import { UserRole } from '../users/users.enums';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
 
 @Injectable()
 export class RequestService {
   constructor(
     @InjectRepository(Request)
     private readonly requestsRepository: Repository<Request>,
-    @InjectRepository(User)
-    private readonly usersRepository: Repository<User>,
     @InjectRepository(Skill)
     private readonly skillsRepository: Repository<Skill>,
+    private readonly notificationsGateway: NotificationsGateway,
   ) {}
 
   async create(userId: number, dto: CreateRequestDto): Promise<Request> {
@@ -67,7 +66,29 @@ export class RequestService {
       requestedSkill,
     });
 
-    return this.requestsRepository.save(request);
+    const savedRequest = await this.requestsRepository.save(request);
+
+    // Перезагружаем с relations, чтобы в уведомлении были полные данные отправителя
+    const fullRequest = await this.requestsRepository.findOne({
+      where: { id: savedRequest.id },
+      relations: {
+        sender: true,
+        receiver: true,
+        offeredSkill: true,
+        requestedSkill: true,
+      },
+    });
+
+    this.notificationsGateway.notifyUser(receiver.id, 'notificateNewRequest', {
+      requestId: savedRequest.id,
+      senderId: userId,
+      senderName: fullRequest?.sender?.name ?? null,
+      offeredSkillTitle: offeredSkill.title,
+      requestedSkillTitle: requestedSkill.title,
+      message: `Поступила новая заявка от ${fullRequest?.sender?.name ?? 'пользователя'}`,
+    });
+
+    return fullRequest ?? savedRequest;
   }
 
   findAll() {
@@ -105,9 +126,12 @@ export class RequestService {
       );
     }
 
-    const deleted = await this.requestsRepository.remove(request);
+    // TypeORM после remove() очищает primary key у переданной сущности,
+    // поэтому id нужно сохранить заранее: иначе в ответ уйдёт { id: undefined }.
+    const deletedId = request.id;
+    await this.requestsRepository.remove(request);
 
-    return { id: deleted.id };
+    return { id: deletedId };
   }
 
   findIncoming(userId: number): Promise<Request[]> {
@@ -172,6 +196,34 @@ export class RequestService {
     request.status = status;
     request.isRead = true;
 
-    return this.requestsRepository.save(request);
+    const saved = await this.requestsRepository.save(request);
+
+    if (status === RequestStatus.ACCEPTED) {
+      this.notificationsGateway.notifyUser(
+        request.sender.id,
+        'notificateRequestAccepted',
+        {
+          requestId: saved.id,
+          status: saved.status,
+          offeredSkillTitle: request.offeredSkill.title,
+          requestedSkillTitle: request.requestedSkill.title,
+          message: 'Ваша заявка принята',
+        },
+      );
+    } else if (status === RequestStatus.REJECTED) {
+      this.notificationsGateway.notifyUser(
+        request.sender.id,
+        'notificateRequestRejected',
+        {
+          requestId: saved.id,
+          status: saved.status,
+          offeredSkillTitle: request.offeredSkill.title,
+          requestedSkillTitle: request.requestedSkill.title,
+          message: 'Ваша заявка отклонена',
+        },
+      );
+    }
+
+    return saved;
   }
 }
