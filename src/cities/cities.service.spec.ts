@@ -7,15 +7,26 @@ import { City } from './entities/city.entity';
 describe('CitiesService', () => {
   let service: CitiesService;
   const deleteCity = jest.fn();
+  const createCity = jest.fn();
+  const saveCity = jest.fn();
+  const findOneBy = jest.fn();
 
   beforeEach(async () => {
     deleteCity.mockReset();
+    createCity.mockReset();
+    saveCity.mockReset();
+    findOneBy.mockReset();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CitiesService,
         {
           provide: getRepositoryToken(City),
-          useValue: { delete: deleteCity },
+          useValue: {
+            delete: deleteCity,
+            create: createCity,
+            save: saveCity,
+            findOneBy,
+          },
         },
       ],
     }).compile();
@@ -25,6 +36,39 @@ describe('CitiesService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('сохраняет новый город', async () => {
+    const city = { id: 1, name: 'Казань' };
+    createCity.mockReturnValueOnce(city);
+    saveCity.mockResolvedValueOnce(city);
+
+    await expect(service.create({ name: 'Казань' })).resolves.toEqual(city);
+    expect(createCity).toHaveBeenCalledWith({ name: 'Казань' });
+    expect(saveCity).toHaveBeenCalledWith(city);
+  });
+
+  it('обновляет название города', async () => {
+    const city = { id: 1, name: 'Казань' };
+    findOneBy.mockResolvedValueOnce(city);
+    saveCity.mockImplementationOnce((value: { id: number; name: string }) =>
+      Promise.resolve(value),
+    );
+
+    await expect(service.update(1, { name: 'Уфа' })).resolves.toEqual({
+      id: 1,
+      name: 'Уфа',
+    });
+    expect(findOneBy).toHaveBeenCalledWith({ id: 1 });
+    expect(saveCity).toHaveBeenCalledWith({ id: 1, name: 'Уфа' });
+  });
+
+  it('возвращает ошибку, если обновляемый город не найден', async () => {
+    findOneBy.mockResolvedValueOnce(null);
+
+    await expect(service.update(1, { name: 'Уфа' })).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('возвращает id удалённого города', async () => {

@@ -78,8 +78,7 @@ export class RequestService {
     return `This action returns a #${id} request`;
   }
 
-  update(id: number, updateRequestDto: UpdateRequestDto) {
-    void updateRequestDto;
+  update(id: number, _updateRequestDto: UpdateRequestDto) {
     return `This action updates a #${id} request`;
   }
 
