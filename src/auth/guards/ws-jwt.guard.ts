@@ -1,14 +1,8 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { WsException } from '@nestjs/websockets';
-import { Socket } from 'socket.io';
-import { JwtPayload } from '../auth/auth.types';
-
-interface SocketWithUser extends Socket {
-  data: {
-    user?: JwtPayload;
-  };
-}
+import type { JwtPayload } from '../auth.types';
+import type { SocketWithUser } from '../../notifications/notifications.types';
 
 @Injectable()
 export class WsJwtGuard implements CanActivate {

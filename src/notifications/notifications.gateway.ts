@@ -7,13 +7,8 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { JwtPayload } from '../auth/auth.types';
-
-interface SocketWithUser extends Socket {
-  data: {
-    user?: JwtPayload;
-  };
-}
+import type { JwtPayload } from '../auth/auth.types';
+import type { SocketWithUser } from './notifications.types';
 
 @WebSocketGateway({
   cors: { origin: '*' },

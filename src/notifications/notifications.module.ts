@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { NotificationsGateway } from './notifications.gateway';
-import { WsJwtGuard } from './ws-jwt.guard';
+import { WsJwtGuard } from '../auth/guards/ws-jwt.guard';
 import { JwtModule } from '@nestjs/jwt';
 
 @Module({
