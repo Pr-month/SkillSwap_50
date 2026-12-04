@@ -39,6 +39,8 @@ export class CitiesController {
   constructor(private readonly citiesService: CitiesService) {}
 
   @Post()
+  @UseGuards(AccessTokenGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Добавить город' })
   @ApiOkResponse({ schema: { type: 'string' } })
   create(@Body() createCityDto: CreateCityDto) {
@@ -61,11 +63,16 @@ export class CitiesController {
   }
 
   @Patch(':id')
+  @UseGuards(AccessTokenGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Обновить город' })
   @ApiParam({ name: 'id', type: Number, example: 1 })
   @ApiOkResponse({ schema: { type: 'string' } })
-  update(@Param('id') id: string, @Body() updateCityDto: UpdateCityDto) {
-    return this.citiesService.update(+id, updateCityDto);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateCityDto: UpdateCityDto,
+  ) {
+    return this.citiesService.update(id, updateCityDto);
   }
 
   @Delete(':id')

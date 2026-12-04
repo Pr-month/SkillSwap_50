@@ -10,7 +10,6 @@ import { Request } from './entities/request.entity';
 import { User } from '../users/entities/user.entity';
 import { Skill } from '../skills/entities/skill.entity';
 import { CreateRequestDto } from './dto/create-request.dto';
-import { UpdateRequestDto } from './dto/update-request.dto';
 import { RequestStatus } from './request.enums';
 import { UserRole } from '../users/users.enums';
 
@@ -68,18 +67,6 @@ export class RequestService {
     });
 
     return this.requestsRepository.save(request);
-  }
-
-  findAll() {
-    return `This action returns all request`;
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} request`;
-  }
-
-  update(id: number, updateRequestDto: UpdateRequestDto) {
-    return `This action updates a #${id} request`;
   }
 
   async remove(

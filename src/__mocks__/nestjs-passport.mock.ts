@@ -1,4 +1,5 @@
 export const AuthGuard = (_strategy: string) => {
+  void _strategy;
   return class MockAuthGuard {
     canActivate(): boolean {
       return true;
