@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -129,5 +130,40 @@ export class SkillsService {
     // Image URLs can be shared by different skills and do not establish file ownership.
     await this.skillsRepository.remove(skill);
     return { id };
+  }
+
+  async addToFavorite(
+    skillId: number,
+    userId: number,
+  ): Promise<SkillResponseDto> {
+    const skill = await this.skillsRepository.findOne({
+      where: { id: skillId },
+      relations: { owner: true, favoritedByUsers: true },
+    });
+
+    if (!skill) {
+      throw new NotFoundException('Навык не найден');
+    }
+
+    const isAlreadyFavorite = skill.favoritedByUsers.some(
+      (user) => user.id === userId,
+    );
+
+    if (isAlreadyFavorite) {
+      throw new ConflictException('Навык уже добавлен в избранное');
+    }
+
+    await this.skillsRepository
+      .createQueryBuilder()
+      .relation(Skill, 'favoritedByUsers')
+      .of(skillId)
+      .add(userId);
+
+    const updatedSkill = await this.skillsRepository.findOne({
+      where: { id: skillId },
+      relations: { owner: true, favoritedByUsers: true },
+    });
+
+    return this.toResponse(updatedSkill!);
   }
 }
