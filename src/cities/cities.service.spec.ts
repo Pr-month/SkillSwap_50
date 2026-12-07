@@ -4,7 +4,6 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CitiesService } from './cities.service';
 import { City } from './entities/city.entity';
-import { FindCitiesQueryDto } from './dto/find-cities-query.dto';
 
 describe('CitiesService', () => {
   let service: CitiesService;
@@ -84,13 +83,11 @@ describe('CitiesService', () => {
       const result = await service.findAll({ search: 'Каз' });
 
       expect(result).toEqual(cities);
-      expect(repositoryMock.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { name: expect.anything() },
-          order: { name: 'ASC' },
-          take: 10,
-        }),
-      );
+      expect(repositoryMock.find).toHaveBeenCalledWith({
+        where: { name: expect.anything() as unknown },
+        order: { name: 'ASC' },
+        take: 10,
+      });
     });
 
     it('должен вернуть пустой массив, если городов нет', async () => {
@@ -121,7 +118,9 @@ describe('CitiesService', () => {
       const updateDto = { name: 'Уфа' };
       const updatedCity = { id: 1, name: 'Уфа' } as City;
 
-      (repositoryMock.findOneBy as jest.Mock).mockResolvedValueOnce(existingCity);
+      (repositoryMock.findOneBy as jest.Mock).mockResolvedValueOnce(
+        existingCity,
+      );
       (repositoryMock.save as jest.Mock).mockResolvedValueOnce(updatedCity);
 
       const result = await service.update(1, updateDto);
@@ -144,7 +143,9 @@ describe('CitiesService', () => {
 
   describe('remove', () => {
     it('должен удалить город и вернуть его id', async () => {
-      (repositoryMock.delete as jest.Mock).mockResolvedValueOnce({ affected: 1 });
+      (repositoryMock.delete as jest.Mock).mockResolvedValueOnce({
+        affected: 1,
+      });
 
       const result = await service.remove(1);
 
@@ -153,7 +154,9 @@ describe('CitiesService', () => {
     });
 
     it('должен выбросить NotFoundException, если город не найден', async () => {
-      (repositoryMock.delete as jest.Mock).mockResolvedValueOnce({ affected: 0 });
+      (repositoryMock.delete as jest.Mock).mockResolvedValueOnce({
+        affected: 0,
+      });
 
       await expect(service.remove(999)).rejects.toThrow(NotFoundException);
     });
