@@ -113,9 +113,12 @@ export class RequestService {
       );
     }
 
-    const deleted = await this.requestsRepository.remove(request);
+    // TypeORM после remove() очищает primary key у переданной сущности,
+    // поэтому id нужно сохранить заранее: иначе в ответ уйдёт { id: undefined }.
+    const deletedId = request.id;
+    await this.requestsRepository.remove(request);
 
-    return { id: deleted.id };
+    return { id: deletedId };
   }
 
   findIncoming(userId: number): Promise<Request[]> {
