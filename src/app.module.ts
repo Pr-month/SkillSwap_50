@@ -14,6 +14,7 @@ import { FilesModule } from './files/files.module';
 import { CategoriesModule } from './categories/categories.module';
 import { RequestModule } from './request/request.module';
 import { CitiesModule } from './cities/cities.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { CitiesModule } from './cities/cities.module';
     CategoriesModule,
     RequestModule,
     CitiesModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [
