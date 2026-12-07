@@ -10,5 +10,7 @@
     "^@/(.*)$": "<rootDir>/../src/$1"
   },
   "coverageDirectory": "../coverage",
-  "testEnvironment": "node"
+  "testEnvironment": "node",
+  "setupFiles": ["<rootDir>/setup-e2e.ts"],
+  "globalSetup": "<rootDir>/setup-database.ts"
 }

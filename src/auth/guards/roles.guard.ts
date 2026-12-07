@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Request } from 'express';
 import type { UserRole } from '../../users/users.enums';
-import type { JwtPayload } from '../auth.types';
+import type { AuthRequest } from '../auth.types';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 
 @Injectable()
@@ -20,9 +19,7 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const { user } = context
-      .switchToHttp()
-      .getRequest<Request & { user?: JwtPayload }>();
+    const { user } = context.switchToHttp().getRequest<AuthRequest>();
 
     return user !== undefined && allowedRoles.includes(user.role);
   }
