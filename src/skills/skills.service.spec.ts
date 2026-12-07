@@ -5,19 +5,16 @@ import {
   ForbiddenException,
   ConflictException,
 } from '@nestjs/common';
-import { Repository, FindManyOptions } from 'typeorm';
+import { FindManyOptions } from 'typeorm';
 import { SkillsService } from './skills.service';
 import { Skill } from './entities/skill.entity';
 import { User } from '../users/entities/user.entity';
 import { CreateSkillDto } from './dto/create-skill.dto';
 import { UpdateSkillDto } from './dto/update-skill.dto';
 import { PaginationQueryDto, SortOrder } from './dto/pagination-query.dto';
-import { SkillResponseDto } from './dto/skill-response.dto';
 
 describe('SkillsService', () => {
   let service: SkillsService;
-  let skillsRepository: Repository<Skill>;
-  let usersRepository: Repository<User>;
 
   const mockQueryBuilder = {
     select: jest.fn().mockReturnThis(),
@@ -30,8 +27,8 @@ describe('SkillsService', () => {
     getRawMany: jest.fn<Promise<{ ownerId: number }[]>, []>(),
     relation: jest.fn().mockReturnThis(),
     of: jest.fn().mockReturnThis(),
-    add: jest.fn().mockReturnThis(),
-    remove: jest.fn().mockReturnThis(),
+    add: jest.fn().mockResolvedValue({}),
+    remove: jest.fn().mockResolvedValue({}),
   };
 
   const mockSkillsRepo = {
@@ -58,8 +55,6 @@ describe('SkillsService', () => {
     }).compile();
 
     service = module.get<SkillsService>(SkillsService);
-    skillsRepository = module.get<Repository<Skill>>(getRepositoryToken(Skill));
-    usersRepository = module.get<Repository<User>>(getRepositoryToken(User));
 
     jest.clearAllMocks();
   });
@@ -244,7 +239,7 @@ describe('SkillsService', () => {
 
       expect(mockSkillsRepo.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
-          order: expect.objectContaining({ id: 'ASC' }),
+          order: { id: 'ASC' },
         }),
       );
     });
@@ -333,17 +328,17 @@ describe('SkillsService', () => {
 
       mockSkillsRepo.findOne.mockResolvedValue(existingSkill);
 
-      await expect(
-        service.update(1, 100, { name: 'New' }),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.update(1, 100, { name: 'New' })).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('должен выбросить NotFoundException, если навык не найден', async () => {
       mockSkillsRepo.findOne.mockResolvedValue(null);
 
-      await expect(
-        service.update(999, 100, { name: 'New' }),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.update(999, 100, { name: 'New' })).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('должен вернуть навык без изменений, если DTO пустой', async () => {
