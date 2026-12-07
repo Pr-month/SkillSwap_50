@@ -9,7 +9,6 @@ import { In, Repository } from 'typeorm';
 import { Request } from './entities/request.entity';
 import { Skill } from '../skills/entities/skill.entity';
 import { CreateRequestDto } from './dto/create-request.dto';
-import { UpdateRequestDto } from './dto/update-request.dto';
 import { RequestStatus } from './request.enums';
 import { UserRole } from '../users/users.enums';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
@@ -89,18 +88,6 @@ export class RequestService {
     });
 
     return fullRequest ?? savedRequest;
-  }
-
-  findAll() {
-    return `This action returns all request`;
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} request`;
-  }
-
-  update(id: number, _updateRequestDto: UpdateRequestDto) {
-    return `This action updates a #${id} request`;
   }
 
   async remove(
