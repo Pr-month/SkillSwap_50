@@ -3,12 +3,12 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigType } from '@nestjs/config';
 import jwtConfig from '../config/jwt.config';
 import { NotificationsGateway } from './notifications.gateway';
-import { WsJwtGuard } from './ws-jwt.guard';
+import { WsJwtGuard } from '../auth/guards/ws-jwt.guard';
 
 @Module({
   imports: [
-    ConfigModule.forFeature(jwtConfig),
     JwtModule.registerAsync({
+      imports: [ConfigModule.forFeature(jwtConfig)],
       inject: [jwtConfig.KEY],
       useFactory: (config: ConfigType<typeof jwtConfig>) => ({
         secret: config.accessSecret,

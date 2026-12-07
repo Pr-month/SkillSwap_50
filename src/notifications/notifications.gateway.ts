@@ -6,7 +6,8 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { WsJwtGuard } from './ws-jwt.guard';
+import type { SocketWithUser } from './notifications.types';
+import { WsJwtGuard } from '../auth/guards/ws-jwt.guard';
 
 @WebSocketGateway({
   cors: { origin: '*' },
@@ -21,7 +22,7 @@ export class NotificationsGateway
 
   constructor(private readonly wsJwtGuard: WsJwtGuard) {}
 
-  async handleConnection(client: Socket): Promise<void> {
+  async handleConnection(client: SocketWithUser): Promise<void> {
     try {
       const payload = await this.wsJwtGuard.verify(client);
       const userId = payload.sub;

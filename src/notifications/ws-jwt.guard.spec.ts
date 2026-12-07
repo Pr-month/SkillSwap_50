@@ -1,8 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { WsException } from '@nestjs/websockets';
-import { Socket } from 'socket.io';
-import { WsJwtGuard, AuthenticatedSocketData } from './ws-jwt.guard';
+import type { SocketWithUser } from './notifications.types';
+import { WsJwtGuard } from '../auth/guards/ws-jwt.guard';
 import { JwtPayload } from '../auth/auth.types';
 import { UserRole } from '../users/users.enums';
 
@@ -10,12 +10,12 @@ describe('WsJwtGuard', () => {
   let guard: WsJwtGuard;
   let jwtService: { verifyAsync: jest.Mock };
 
-  const createClient = (token?: string | string[]): Socket =>
+  const createClient = (token?: string | string[]): SocketWithUser =>
     ({
       id: 'client-1',
       handshake: { query: token === undefined ? {} : { token } },
-      data: {} as AuthenticatedSocketData,
-    }) as unknown as Socket;
+      data: {},
+    }) as unknown as SocketWithUser;
 
   beforeEach(async () => {
     jwtService = { verifyAsync: jest.fn() };
@@ -57,7 +57,7 @@ describe('WsJwtGuard', () => {
     const result = await guard.verify(client);
 
     expect(result).toEqual(payload);
-    expect((client.data as AuthenticatedSocketData).user).toEqual(payload);
+    expect(client.data.user).toEqual(payload);
     expect(jwtService.verifyAsync).toHaveBeenCalledWith('valid-token');
   });
 });

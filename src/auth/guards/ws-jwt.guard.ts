@@ -1,20 +1,27 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { WsException } from '@nestjs/websockets';
-import { Socket } from 'socket.io';
-import { JwtPayload } from '../auth/auth.types';
-
-export interface AuthenticatedSocketData {
-  user?: JwtPayload;
-}
+import type { SocketWithUser } from '../../notifications/notifications.types';
+import type { JwtPayload } from '../auth.types';
 
 @Injectable()
-export class WsJwtGuard {
+export class WsJwtGuard implements CanActivate {
   private readonly logger = new Logger(WsJwtGuard.name);
 
   constructor(private readonly jwtService: JwtService) {}
 
-  async verify(client: Socket): Promise<JwtPayload> {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const client = context.switchToWs().getClient<SocketWithUser>();
+    await this.verify(client);
+    return true;
+  }
+
+  async verify(client: SocketWithUser): Promise<JwtPayload> {
     const token = client.handshake.query?.token;
 
     if (typeof token !== 'string' || !token) {
@@ -23,7 +30,7 @@ export class WsJwtGuard {
 
     try {
       const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-      (client.data as AuthenticatedSocketData).user = payload;
+      client.data.user = payload;
       return payload;
     } catch (error) {
       this.logger.warn(

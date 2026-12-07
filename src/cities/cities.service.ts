@@ -15,8 +15,9 @@ export class CitiesService {
     private readonly citiesRepository: Repository<City>,
   ) {}
 
-  create(createCityDto: CreateCityDto) {
-    return 'This action adds a new city';
+  async create(createCityDto: CreateCityDto): Promise<City> {
+    const city = this.citiesRepository.create({ name: createCityDto.name });
+    return this.citiesRepository.save(city);
   }
 
   findAll(query: FindCitiesQueryDto): Promise<City[]> {
@@ -33,8 +34,18 @@ export class CitiesService {
     return `This action returns a #${id} city`;
   }
 
-  update(id: number, updateCityDto: UpdateCityDto) {
-    return `This action updates a #${id} city`;
+  async update(id: number, updateCityDto: UpdateCityDto): Promise<City> {
+    const city = await this.citiesRepository.findOneBy({ id });
+
+    if (!city) {
+      throw new NotFoundException('Город не найден');
+    }
+
+    if (updateCityDto.name !== undefined) {
+      city.name = updateCityDto.name;
+    }
+
+    return this.citiesRepository.save(city);
   }
 
   async remove(id: number): Promise<{ id: number }> {
