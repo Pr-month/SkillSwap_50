@@ -6,9 +6,17 @@ describe('RequestController', () => {
   let controller: RequestController;
 
   beforeEach(async () => {
+    const requestsService = {
+      create: jest.fn(),
+      findIncoming: jest.fn(),
+      findOutgoing: jest.fn(),
+      updateStatus: jest.fn(),
+      remove: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [RequestController],
-      providers: [RequestService],
+      providers: [{ provide: RequestService, useValue: requestsService }],
     }).compile();
 
     controller = module.get<RequestController>(RequestController);

@@ -10,6 +10,7 @@ import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
 
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
+import { MailModule } from '../mail/mail.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
       }),
     }),
     UsersModule,
+    MailModule,
   ],
   controllers: [AuthController],
   providers: [
