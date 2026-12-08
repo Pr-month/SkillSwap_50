@@ -2,7 +2,9 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -11,16 +13,22 @@ import { Skill } from '../skills/entities/skill.entity';
 import { CreateRequestDto } from './dto/create-request.dto';
 import { RequestStatus } from './request.enums';
 import { UserRole } from '../users/users.enums';
+import { User } from '../users/entities/user.entity';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class RequestService {
+  private readonly logger = new Logger(RequestService.name);
+
   constructor(
     @InjectRepository(Request)
     private readonly requestsRepository: Repository<Request>,
     @InjectRepository(Skill)
     private readonly skillsRepository: Repository<Skill>,
     private readonly notificationsGateway: NotificationsGateway,
+    @Optional()
+    private readonly mailService?: MailService,
   ) {}
 
   async create(userId: number, dto: CreateRequestDto): Promise<Request> {
@@ -86,6 +94,14 @@ export class RequestService {
       requestedSkillTitle: requestedSkill.title,
       message: `Поступила новая заявка от ${fullRequest?.sender?.name ?? 'пользователя'}`,
     });
+
+    this.sendNewRequestEmail(
+      receiver,
+      fullRequest?.sender?.name ?? 'пользователя',
+      offeredSkill.title,
+      requestedSkill.title,
+      savedRequest.id,
+    );
 
     return fullRequest ?? savedRequest;
   }
@@ -197,6 +213,12 @@ export class RequestService {
           message: 'Ваша заявка принята',
         },
       );
+      this.sendRequestStatusEmail(
+        request,
+        status,
+        request.offeredSkill.title,
+        request.requestedSkill.title,
+      );
     } else if (status === RequestStatus.REJECTED) {
       this.notificationsGateway.notifyUser(
         request.sender.id,
@@ -209,8 +231,70 @@ export class RequestService {
           message: 'Ваша заявка отклонена',
         },
       );
+      this.sendRequestStatusEmail(
+        request,
+        status,
+        request.offeredSkill.title,
+        request.requestedSkill.title,
+      );
     }
 
     return saved;
+  }
+
+  private sendNewRequestEmail(
+    receiver: User,
+    senderName: string,
+    offeredSkillTitle: string,
+    requestedSkillTitle: string,
+    requestId: number,
+  ): void {
+    if (!this.mailService) {
+      return;
+    }
+
+    void Promise.resolve(
+      this.mailService.sendNewRequestNotification({
+        requestId,
+        receiver,
+        senderName,
+        offeredSkillTitle,
+        requestedSkillTitle,
+      }),
+    ).catch((error: unknown) => {
+      this.logger.error(
+        `Не удалось отправить письмо о заявке ${requestId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
+  }
+
+  private sendRequestStatusEmail(
+    request: Request,
+    status: RequestStatus,
+    offeredSkillTitle: string,
+    requestedSkillTitle: string,
+  ): void {
+    if (!this.mailService) {
+      return;
+    }
+
+    void Promise.resolve(
+      this.mailService.sendRequestStatusNotification({
+        requestId: request.id,
+        sender: request.sender,
+        receiverName: request.receiver.name,
+        status: status === RequestStatus.ACCEPTED ? 'accepted' : 'rejected',
+        offeredSkillTitle,
+        requestedSkillTitle,
+      }),
+    ).catch((error: unknown) => {
+      this.logger.error(
+        `Не удалось отправить письмо по заявке ${request.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
   }
 }

@@ -1,6 +1,7 @@
 # Добро пожаловать в проект SkillSwapAPI
 
 ## Документация
+
 [Техническое задание](https://docs.google.com/document/d/1d4o9Sb9o6lxXuqdEgKe4eRlH2s7gKrh0icJ3gyv2FD4/edit?tab=t.0#heading=h.ynonjn54b672) <br>
 [Макет](https://www.figma.com/design/bKwOakHJI7Z2mh2zVCBphP/SkillSwap---Для-разработчиков?node-id=0-1&p=f&t=HH7S4bYwVVtxLM6z-0)
 
@@ -116,3 +117,73 @@ npm run seed:cities
 
 Команда добавляет недостающие города из JSON в репозитории. При повторном
 запуске существующие записи и их ID сохраняются.
+
+## Очередь писем на BullMQ
+
+Регистрация и заявки на обмен не ждут SMTP. Приложение добавляет задачу в
+очередь `email` в Redis и сразу отвечает клиенту, а отдельный
+`EmailWorkerService` забирает задачу и отправляет письмо. Если SMTP временно
+недоступен, BullMQ повторяет попытку с экспоненциальной задержкой.
+
+Что отправляется через очередь:
+
+- подтверждение регистрации (`registration-confirmation-<userId>`);
+- уведомление получателю о новой заявке (`request-<id>-new`);
+- уведомление отправителю о принятии или отклонении заявки
+  (`request-<id>-accepted` / `request-<id>-rejected`).
+
+### Локальный запуск
+
+1. Поднимите Redis и SMTP-заглушку Mailpit:
+
+   ```bash
+   docker compose up -d redis mailpit
+   ```
+
+2. Создайте `.env` из `.env.example` и включите очередь и отправку:
+
+   ```dotenv
+   QUEUE_ENABLED=true
+   REDIS_HOST=localhost
+   REDIS_PORT=6379
+   MAIL_ENABLED=true
+   MAIL_HOST=127.0.0.1
+   MAIL_PORT=1025
+   MAIL_SECURE=false
+   ```
+
+3. Запустите API и откройте Mailpit:
+
+   ```bash
+   npm run start:dev
+   ```
+
+   Письма видны на [http://localhost:8025](http://localhost:8025).
+
+Если Redis не запущен, приложение всё равно стартует: `QUEUE_ENABLED=false`
+отключает очередь, а письмо отправляется напрямую. При включённой очереди и
+недоступном Redis `MailService` логирует ошибку и также переходит на прямую
+отправку, поэтому регистрация не завершается ошибкой из-за почты.
+
+### Переменные окружения
+
+| Переменная                    | По умолчанию                       | Назначение                                                 |
+| ----------------------------- | ---------------------------------- | ---------------------------------------------------------- |
+| `QUEUE_ENABLED`               | `false` без Redis-настроек         | Включает BullMQ                                            |
+| `REDIS_URL`                   | —                                  | `redis://user:pass@host:6379/0`; приоритетнее `REDIS_HOST` |
+| `REDIS_HOST` / `REDIS_PORT`   | `localhost` / `6379`               | Подключение к Redis                                        |
+| `REDIS_PASSWORD` / `REDIS_DB` | — / `0`                            | Пароль и номер БД Redis                                    |
+| `EMAIL_QUEUE_NAME`            | `email`                            | Имя очереди                                                |
+| `EMAIL_QUEUE_ATTEMPTS`        | `3`                                | Всего попыток обработки задачи                             |
+| `EMAIL_QUEUE_BACKOFF_MS`      | `1000`                             | Базовая задержка экспоненциального повтора                 |
+| `EMAIL_QUEUE_CONCURRENCY`     | `1`                                | Сколько писем Worker обрабатывает одновременно             |
+| `MAIL_ENABLED`                | `false`                            | `true` — реальная отправка, `false` — только запись в лог  |
+| `MAIL_HOST` / `MAIL_PORT`     | `smtp.example.com` / `465`         | SMTP-сервер                                                |
+| `MAIL_SECURE`                 | `true` для 465                     | SSL для 465, `false` для STARTTLS/Mailpit                  |
+| `MAIL_USER` / `MAIL_PASSWORD` | —                                  | Учётные данные SMTP                                        |
+| `MAIL_FROM`                   | `"No Reply" <noreply@example.com>` | Адрес отправителя                                          |
+
+Завершённые задачи удаляются автоматически (24 часа или 1000 задач), неудачные
+хранятся 7 дней (до 5000 задач). Worker запускается в том же процессе, что и
+API; для горизонтального масштабирования его можно вынести в отдельный запуск
+`EmailWorkerService` без изменения producer-а.

@@ -6,6 +6,7 @@ import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { UserRole } from '../users/users.enums';
+import { MailService } from '../mail/mail.service';
 
 jest.mock('bcrypt', () => ({
   compare: jest.fn(),
@@ -31,15 +32,28 @@ describe('AuthService', () => {
     findByEmail,
     create: createUser,
   } as unknown as UsersService;
+  const sendRegistrationConfirmation = jest.fn();
+  const mailService = {
+    sendRegistrationConfirmation,
+  } as unknown as MailService;
 
-  const service = new AuthService(dataSource, jwtService, usersService, {
-    accessSecret: 'access-test-secret',
-    refreshSecret: 'refresh-test-secret',
-    accessExpiresIn: 900,
-    refreshExpiresIn: 604800,
+  const service = new AuthService(
+    dataSource,
+    jwtService,
+    usersService,
+    {
+      accessSecret: 'access-test-secret',
+      refreshSecret: 'refresh-test-secret',
+      accessExpiresIn: 900,
+      refreshExpiresIn: 604800,
+    },
+    mailService,
+  );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    sendRegistrationConfirmation.mockResolvedValue(undefined);
   });
-
-  beforeEach(() => jest.clearAllMocks());
 
   it('пользователь не найден → 401', async () => {
     findOne.mockResolvedValue(null);
@@ -218,5 +232,10 @@ describe('AuthService', () => {
       .update('new-refresh-token')
       .digest('hex');
     expect(updateRefreshToken).toHaveBeenCalledWith(1, `sha256:${refreshHash}`);
+    expect(sendRegistrationConfirmation).toHaveBeenCalledWith({
+      ...profile,
+      password: 'password-hash',
+      refreshToken: null,
+    });
   });
 });
