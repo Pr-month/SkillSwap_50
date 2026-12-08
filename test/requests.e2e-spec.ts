@@ -23,6 +23,7 @@ import { Skill } from '../src/skills/entities/skill.entity';
 import { Category } from '../src/categories/entities/category.entity';
 import { City } from '../src/cities/entities/city.entity';
 import { NotificationsGateway } from '../src/notifications/notifications.gateway';
+import { MailService } from '../src/mail/mail.service';
 import { AccessTokenGuard } from '../src/auth/access-token.guard';
 
 jest.setTimeout(30000);
@@ -51,6 +52,7 @@ describe('Requests (e2e)', () => {
   let dataSource: DataSource;
   let httpServer: Server;
   const notifyUser = jest.fn();
+  const sendUserNotification = jest.fn();
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -71,6 +73,7 @@ describe('Requests (e2e)', () => {
       providers: [
         RequestService,
         { provide: NotificationsGateway, useValue: { notifyUser } },
+        { provide: MailService, useValue: { sendUserNotification } },
       ],
     })
       .overrideGuard(AccessTokenGuard)
@@ -118,6 +121,7 @@ describe('Requests (e2e)', () => {
       'TRUNCATE TABLE "requests", "skills", "categories", "users" RESTART IDENTITY CASCADE',
     );
     notifyUser.mockClear();
+    sendUserNotification.mockClear();
   });
 
   async function seedTwoUsersWithSkills() {
@@ -173,6 +177,10 @@ describe('Requests (e2e)', () => {
         userB.id,
         'notificateNewRequest',
         expect.objectContaining({ requestId: body.id }),
+      );
+      expect(sendUserNotification).toHaveBeenCalledWith(
+        userB.email,
+        expect.objectContaining({ subject: 'Новая заявка на обмен навыками' }),
       );
     });
 
@@ -372,6 +380,10 @@ describe('Requests (e2e)', () => {
         'notificateRequestAccepted',
         expect.objectContaining({ requestId: req.id }),
       );
+      expect(sendUserNotification).toHaveBeenCalledWith(
+        userA.email,
+        expect.objectContaining({ subject: 'Заявка на обмен принята' }),
+      );
     });
 
     it('receiver can reject: status→rejected, isRead=true, sender notified', async () => {
@@ -390,6 +402,10 @@ describe('Requests (e2e)', () => {
         userA.id,
         'notificateRequestRejected',
         expect.objectContaining({ requestId: req.id }),
+      );
+      expect(sendUserNotification).toHaveBeenCalledWith(
+        userA.email,
+        expect.objectContaining({ subject: 'Заявка на обмен отклонена' }),
       );
     });
 

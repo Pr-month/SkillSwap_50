@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import appConfig from './config/app.config';
 import { dbConfig, TDbConfig } from './config/db.config';
+import { mailConfig } from './config/mail.config';
 import { UsersModule } from './users/users.module';
 import { AllExceptionsFilter } from './common/filters/all-exception.filter';
 import { SkillsModule } from './skills/skills.module';
@@ -15,12 +16,13 @@ import { CategoriesModule } from './categories/categories.module';
 import { RequestModule } from './request/request.module';
 import { CitiesModule } from './cities/cities.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, dbConfig],
+      load: [appConfig, dbConfig, mailConfig],
     }),
     TypeOrmModule.forRootAsync({
       inject: [dbConfig.KEY],
@@ -34,6 +36,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     RequestModule,
     CitiesModule,
     NotificationsModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [
