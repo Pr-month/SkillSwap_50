@@ -25,7 +25,7 @@ jobs:
 
   unit-tests:
     name: Run Unit Tests (only on PR to main)
-    if: github.base_ref == 'refs/heads/main'
+    if: github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -44,7 +44,11 @@ jobs:
 
   e2e-tests:
     name: Run E2E Tests (only on PR to main)
+<<<<<<< HEAD
     if: github.base_ref == 'refs/heads/main'
+=======
+    if: github.base_ref == 'main'
+>>>>>>> 92c20e2fa25fd65c311bddd89dabccb3be779bc0
     runs-on: ubuntu-latest
 
     services:
