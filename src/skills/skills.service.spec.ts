@@ -1,13 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { FindManyOptions } from 'typeorm';
 import { SkillsService } from './skills.service';
 import { Skill } from './entities/skill.entity';
 import { User } from '../users/entities/user.entity';
+import { FilesService } from '../files/files.service';
 
 describe('SkillsService', () => {
   let service: SkillsService;
+  let filesService: FilesService;
 
   const mockQueryBuilder = {
     select: jest.fn().mockReturnThis(),
@@ -27,10 +29,12 @@ describe('SkillsService', () => {
     save: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
+    exists: jest.fn(),
     createQueryBuilder: jest.fn(() => mockQueryBuilder),
   };
 
   const mockUsersRepo = {
+    exists: jest.fn(),
     find: jest.fn<Promise<User[]>, [FindManyOptions<User>?]>(),
   };
 
@@ -40,11 +44,16 @@ describe('SkillsService', () => {
         SkillsService,
         { provide: getRepositoryToken(Skill), useValue: mockSkillsRepo },
         { provide: getRepositoryToken(User), useValue: mockUsersRepo },
+        FilesService,
       ],
     }).compile();
 
     service = module.get<SkillsService>(SkillsService);
+    filesService = module.get<FilesService>(FilesService);
     jest.clearAllMocks();
+    mockSkillsRepo.remove.mockResolvedValue(undefined);
+    mockSkillsRepo.exists.mockResolvedValue(false);
+    mockUsersRepo.exists.mockResolvedValue(false);
   });
 
   it('should be defined', () => {
@@ -109,6 +118,98 @@ describe('SkillsService', () => {
       });
 
       expect(result).toEqual(users);
+    });
+  });
+
+  describe('remove', () => {
+    const imageA = '/uploads/123e4567-e89b-12d3-a456-426614174000.png';
+    const imageB = '/uploads/123e4567-e89b-12d3-a456-426614174001.webp';
+    let deleteImage: jest.SpyInstance;
+
+    beforeEach(() => {
+      mockSkillsRepo.findOne.mockResolvedValue({
+        id: 25,
+        owner: { id: 7 },
+        images: [imageA, imageB],
+      });
+      deleteImage = jest
+        .spyOn(filesService, 'deleteUploadedImage')
+        .mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      deleteImage.mockRestore();
+    });
+
+    it('deletes a skill and its unique uploaded images', async () => {
+      await expect(service.remove(25, 7)).resolves.toEqual({ id: 25 });
+
+      expect(mockSkillsRepo.remove).toHaveBeenCalledTimes(1);
+      expect(mockSkillsRepo.exists).toHaveBeenCalledTimes(2);
+      expect(mockUsersRepo.exists).toHaveBeenCalledTimes(2);
+      expect(deleteImage).toHaveBeenCalledWith(imageA);
+      expect(deleteImage).toHaveBeenCalledWith(imageB);
+      expect(deleteImage).toHaveBeenCalledTimes(2);
+      expect(mockSkillsRepo.remove.mock.invocationCallOrder[0]).toBeLessThan(
+        deleteImage.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('keeps an image used by another skill', async () => {
+      mockSkillsRepo.exists.mockResolvedValueOnce(true);
+      await service.remove(25, 7);
+
+      expect(deleteImage).not.toHaveBeenCalledWith(imageA);
+      expect(deleteImage).toHaveBeenCalledWith(imageB);
+    });
+
+    it('keeps an image used as a user avatar', async () => {
+      mockUsersRepo.exists.mockResolvedValueOnce(true);
+      await service.remove(25, 7);
+
+      expect(deleteImage).not.toHaveBeenCalledWith(imageA);
+      expect(deleteImage).toHaveBeenCalledWith(imageB);
+    });
+
+    it('ignores external URLs, unsafe paths and duplicates', async () => {
+      mockSkillsRepo.findOne.mockResolvedValueOnce({
+        id: 25,
+        owner: { id: 7 },
+        images: [
+          'https://other.example.com/photo.png',
+          '/uploads/../../other-file.png',
+          imageA,
+          imageA,
+        ],
+      });
+
+      await service.remove(25, 7);
+      expect(deleteImage).toHaveBeenCalledTimes(1);
+      expect(deleteImage).toHaveBeenCalledWith(imageA);
+    });
+
+    it('does not delete any file without authorization', async () => {
+      await expect(service.remove(25, 3)).rejects.toThrow(ForbiddenException);
+      expect(mockSkillsRepo.remove).not.toHaveBeenCalled();
+      expect(deleteImage).not.toHaveBeenCalled();
+    });
+
+    it('does not delete files for a missing skill', async () => {
+      mockSkillsRepo.findOne.mockResolvedValueOnce(null);
+      await expect(service.remove(25, 7)).rejects.toThrow(NotFoundException);
+      expect(deleteImage).not.toHaveBeenCalled();
+    });
+
+    it('does not delete files if deleting the record fails', async () => {
+      mockSkillsRepo.remove.mockRejectedValueOnce(new Error('DB error'));
+      await expect(service.remove(25, 7)).rejects.toThrow('DB error');
+      expect(deleteImage).not.toHaveBeenCalled();
+    });
+
+    it('does not report successful DB deletion as failed when file removal fails', async () => {
+      deleteImage.mockRejectedValueOnce(new Error('EACCES'));
+      await expect(service.remove(25, 7)).resolves.toEqual({ id: 25 });
+      expect(deleteImage).toHaveBeenCalledTimes(2);
     });
   });
 });
