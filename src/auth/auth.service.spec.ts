@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryFailedError } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { UserRole } from '../users/users.enums';
+import type { User } from '../users/entities/user.entity';
 
 jest.mock('bcrypt', () => ({
   compare: jest.fn(),
@@ -218,5 +219,118 @@ describe('AuthService', () => {
       .update('new-refresh-token')
       .digest('hex');
     expect(updateRefreshToken).toHaveBeenCalledWith(1, `sha256:${refreshHash}`);
+  });
+
+  describe('вход через Яндекс', () => {
+    it('возвращает существующего пользователя по нормализованному email', async () => {
+      const user = {
+        id: 5,
+        email: 'oauth@example.com',
+      } as User;
+      findByEmail.mockResolvedValueOnce(user);
+
+      await expect(
+        service.validateYandexUser({
+          provider: 'yandex',
+          providerId: '42',
+          email: ' OAuth@Example.com ',
+        }),
+      ).resolves.toBe(user);
+
+      expect(findByEmail).toHaveBeenCalledWith('oauth@example.com');
+      expect(createUser).not.toHaveBeenCalled();
+    });
+
+    it('создаёт пользователя при первом входе через Яндекс', async () => {
+      const created = {
+        id: 6,
+        name: 'Иван',
+        email: 'ivan@example.com',
+      };
+      findByEmail.mockResolvedValueOnce(null);
+      (bcrypt.hash as jest.Mock).mockResolvedValueOnce('oauth-password-hash');
+      createUser.mockResolvedValueOnce(created);
+
+      await expect(
+        service.validateYandexUser({
+          provider: 'yandex',
+          providerId: '43',
+          email: 'ivan@example.com',
+          name: '  Иван  ',
+          avatar: 'https://avatars.yandex.net/get-yapic/1/islands-200',
+        }),
+      ).resolves.toBe(created);
+
+      expect(bcrypt.hash).toHaveBeenCalledWith(expect.any(String), 10);
+      expect(createUser).toHaveBeenCalledWith({
+        name: 'Иван',
+        email: 'ivan@example.com',
+        password: 'oauth-password-hash',
+        avatar: 'https://avatars.yandex.net/get-yapic/1/islands-200',
+      });
+    });
+
+    it.each([undefined, '', 'not-an-email'])(
+      'отклоняет вход без корректного email: %s',
+      async (email) => {
+        await expect(
+          service.validateYandexUser({
+            provider: 'yandex',
+            providerId: '44',
+            email,
+          }),
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+
+        expect(findByEmail).not.toHaveBeenCalled();
+        expect(createUser).not.toHaveBeenCalled();
+      },
+    );
+
+    it('возвращает пользователя, созданного параллельным запросом', async () => {
+      const existing = {
+        id: 7,
+        email: 'race@example.com',
+      } as User;
+      findByEmail.mockResolvedValueOnce(null).mockResolvedValueOnce(existing);
+      (bcrypt.hash as jest.Mock).mockResolvedValueOnce('oauth-password-hash');
+      createUser.mockRejectedValueOnce(
+        new QueryFailedError('INSERT', [], {
+          code: '23505',
+        } as unknown as Error),
+      );
+
+      await expect(
+        service.validateYandexUser({
+          provider: 'yandex',
+          providerId: '45',
+          email: 'race@example.com',
+        }),
+      ).resolves.toBe(existing);
+    });
+
+    it('сохраняет refresh-токен после успешного входа', async () => {
+      const user = {
+        id: 8,
+        email: 'oauth@example.com',
+        role: UserRole.USER,
+      } as User;
+      signAsync
+        .mockResolvedValueOnce('oauth-access-token')
+        .mockResolvedValueOnce('oauth-refresh-token');
+      updateRefreshToken.mockResolvedValueOnce(undefined);
+
+      await expect(service.loginWithOAuth(user)).resolves.toEqual({
+        accessToken: 'oauth-access-token',
+        refreshToken: 'oauth-refresh-token',
+      });
+
+      const refreshHash = createHash('sha256')
+        .update('oauth-refresh-token')
+        .digest('hex');
+      expect(updateRefreshToken).toHaveBeenCalledWith(
+        user.id,
+        `sha256:${refreshHash}`,
+      );
+    });
   });
 });

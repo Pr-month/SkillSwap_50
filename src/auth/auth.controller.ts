@@ -1,26 +1,46 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
+  Inject,
   Post,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
 import { RegisterDto } from './dto/register.dto';
-import type { AuthRequest } from './auth.types';
+import type { AuthRequest, YandexAuthRequest } from './auth.types';
 import { AccessTokenGuard } from './access-token.guard';
 import { JwtRefreshGuard, RefreshRequest } from './guards/jwt-refresh.guard';
-import { ApiLogin, ApiLogout, ApiRefresh, ApiRegister } from './auth.swagger';
+import { YandexAuthGuard } from './guards/yandex-auth.guard';
+import {
+  ApiLogin,
+  ApiLogout,
+  ApiRefresh,
+  ApiRegister,
+  ApiYandexCallback,
+  ApiYandexLogin,
+} from './auth.swagger';
+import {
+  TYandexOAuthConfig,
+  yandexOAuthConfig,
+} from '../config/yandex-oauth.config';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    @Inject(yandexOAuthConfig.KEY)
+    private readonly yandexConfig: TYandexOAuthConfig,
+  ) {}
 
   @Post('register')
   @ApiRegister()
@@ -33,6 +53,31 @@ export class AuthController {
   @ApiLogin()
   login(@Body() dto: LoginDto): Promise<LoginResponseDto> {
     return this.authService.login(dto);
+  }
+
+  @Get('yandex/login')
+  @UseGuards(YandexAuthGuard)
+  @ApiYandexLogin()
+  yandexLogin(): void {
+    // Passport сам перенаправляет пользователя на страницу авторизации Яндекса.
+  }
+
+  @Get('yandex/callback')
+  @UseGuards(YandexAuthGuard)
+  @ApiYandexCallback()
+  async yandexCallback(
+    @Req() req: YandexAuthRequest,
+    @Res() res: Response,
+  ): Promise<void> {
+    const tokens = await this.authService.loginWithOAuth(req.user);
+    const redirectURL = new URL(
+      '/oauth/callback',
+      this.yandexConfig.frontendURL,
+    );
+    redirectURL.searchParams.set('accessToken', tokens.accessToken);
+    redirectURL.searchParams.set('refreshToken', tokens.refreshToken);
+
+    res.redirect(redirectURL.toString());
   }
 
   @Post('logout')

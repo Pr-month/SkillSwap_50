@@ -15,3 +15,9 @@ export const PassportModule = {
   register: () => ({ module: class {} }),
   forRoot: () => ({ module: class {} }),
 };
+
+export const PassportStrategy = (_strategy: unknown, _name?: string) => {
+  return class MockPassportStrategy {
+    constructor(..._args: unknown[]) {}
+  };
+};
