@@ -116,3 +116,28 @@ npm run seed:cities
 
 Команда добавляет недостающие города из JSON в репозитории. При повторном
 запуске существующие записи и их ID сохраняются.
+
+## Вход через Яндекс (OAuth 2.0)
+
+1. Создайте приложение на [oauth.yandex.ru](https://oauth.yandex.ru/) и включите
+   доступ к email (`login:email`) и основной информации (`login:info`).
+2. Укажите Redirect URI, например
+   `http://localhost:3000/auth/yandex/callback`.
+3. Заполните переменные окружения в `.env`:
+
+```dotenv
+YANDEX_CLIENT_ID=...
+YANDEX_CLIENT_SECRET=...
+YANDEX_CALLBACK_URL=http://localhost:3000/auth/yandex/callback
+FRONTEND_URL=http://localhost:3000
+```
+
+Эндпоинты:
+
+- `GET /auth/yandex/login` — перенаправляет на страницу авторизации Яндекса;
+- `GET /auth/yandex/callback` — находит пользователя по email или создаёт нового,
+  после чего перенаправляет на
+  `FRONTEND_URL/oauth/callback?accessToken=...&refreshToken=...`.
+
+Если `YANDEX_CLIENT_ID` и `YANDEX_CLIENT_SECRET` не заданы, приложение
+запускается, а OAuth-роуты отвечают `503 Service Unavailable`.

@@ -4,8 +4,9 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { ConfigType } from '@nestjs/config';
+import { isEmail } from 'class-validator';
 import { UsersService } from '../users/users.service';
 import jwtConfig from '../config/jwt.config';
 import { RegisterDto } from './dto/register.dto';
@@ -16,6 +17,7 @@ import { User } from '../users/entities/user.entity';
 import { JwtPayload } from './auth.types';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
+import { OAuthUserDto } from './dto/oauth-user.dto';
 
 const DUMMY_HASH =
   '$2b$10$CwTycUXWue0Thq9StjUM0uJ8lQ0uJ0Q0uJ0Q0uJ0Q0uJ0Q0uJ0Q0u';
@@ -80,10 +82,7 @@ export class AuthService {
         password: hashedPassword,
       });
     } catch (error) {
-      if (
-        error instanceof QueryFailedError &&
-        (error.driverError as { code?: string }).code === '23505'
-      ) {
+      if (this.isUniqueViolation(error)) {
         throw new ConflictException(
           'Пользователь с таким email уже существует',
         );
@@ -91,9 +90,7 @@ export class AuthService {
       throw error;
     }
 
-    const tokens = await this.generateTokens(user);
-    const hashedTokens = this.hashRefreshToken(tokens.refreshToken);
-    await this.usersService.updateRefreshToken(user.id, hashedTokens);
+    const tokens = await this.saveSession(user);
 
     const safeUser: Partial<User> = { ...user };
     delete safeUser.password;
@@ -104,6 +101,45 @@ export class AuthService {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
+  }
+
+  async validateYandexUser(dto: OAuthUserDto): Promise<User> {
+    const email = dto.email?.trim().toLowerCase();
+
+    if (!email || !isEmail(email)) {
+      throw new UnauthorizedException('Яндекс не вернул корректный email');
+    }
+
+    const existingUser = await this.usersService.findByEmail(email);
+    if (existingUser) {
+      return existingUser;
+    }
+
+    const password = await bcrypt.hash(randomBytes(32).toString('hex'), 10);
+    const name = (dto.name?.trim() || email.split('@')[0]).slice(0, 100);
+
+    try {
+      return await this.usersService.create({
+        name,
+        email,
+        password,
+        avatar: dto.avatar ?? undefined,
+      });
+    } catch (error) {
+      // Пользователь мог быть создан параллельным запросом.
+      if (this.isUniqueViolation(error)) {
+        const user = await this.usersService.findByEmail(email);
+        if (user) {
+          return user;
+        }
+      }
+
+      throw error;
+    }
+  }
+
+  loginWithOAuth(user: User) {
+    return this.saveSession(user);
   }
 
   async generateTokens(user: User) {
@@ -156,6 +192,23 @@ export class AuthService {
 
   private hashRefreshToken(token: string): string {
     return 'sha256:' + createHash('sha256').update(token).digest('hex');
+  }
+
+  private async saveSession(user: User) {
+    const tokens = await this.generateTokens(user);
+    await this.usersService.updateRefreshToken(
+      user.id,
+      this.hashRefreshToken(tokens.refreshToken),
+    );
+
+    return tokens;
+  }
+
+  private isUniqueViolation(error: unknown): boolean {
+    return (
+      error instanceof QueryFailedError &&
+      (error.driverError as { code?: string } | undefined)?.code === '23505'
+    );
   }
 
   async logout(id: number) {
