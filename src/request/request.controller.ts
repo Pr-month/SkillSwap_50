@@ -13,12 +13,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Request as ExpressRequest } from 'express';
 import { RequestService } from './request.service';
 import { CreateRequestDto } from './dto/create-request.dto';
 import { UpdateRequestDto } from './dto/update-request.dto';
 import { AccessTokenGuard } from '../auth/access-token.guard';
-import { JwtPayload } from '../auth/auth.types';
+import type { AuthRequest } from '../auth/auth.types';
 import {
   ApiCreateRequest,
   ApiIncomingRequests,
@@ -35,24 +34,21 @@ export class RequestController {
   @Post()
   @UseGuards(AccessTokenGuard)
   @ApiCreateRequest()
-  create(
-    @Body() dto: CreateRequestDto,
-    @Req() req: ExpressRequest & { user: JwtPayload },
-  ) {
+  create(@Body() dto: CreateRequestDto, @Req() req: AuthRequest) {
     return this.requestsService.create(req.user.sub, dto);
   }
 
   @Get('incoming')
   @UseGuards(AccessTokenGuard)
   @ApiIncomingRequests()
-  findIncoming(@Req() req: ExpressRequest & { user: JwtPayload }) {
+  findIncoming(@Req() req: AuthRequest) {
     return this.requestsService.findIncoming(req.user.sub);
   }
 
   @Get('outgoing')
   @UseGuards(AccessTokenGuard)
   @ApiOutgoingRequests()
-  findOutgoing(@Req() req: ExpressRequest & { user: JwtPayload }) {
+  findOutgoing(@Req() req: AuthRequest) {
     return this.requestsService.findOutgoing(req.user.sub);
   }
 
@@ -63,7 +59,7 @@ export class RequestController {
   updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateRequestDto,
-    @Req() req: ExpressRequest & { user: JwtPayload },
+    @Req() req: AuthRequest,
   ) {
     return this.requestsService.updateStatus(req.user.sub, id, dto.status);
   }
@@ -72,10 +68,7 @@ export class RequestController {
   @UseGuards(AccessTokenGuard)
   @HttpCode(HttpStatus.OK)
   @ApiRemoveRequest()
-  remove(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: ExpressRequest & { user: JwtPayload },
-  ) {
+  remove(@Param('id', ParseIntPipe) id: number, @Req() req: AuthRequest) {
     return this.requestsService.remove(id, req.user.sub, req.user.role);
   }
 }
