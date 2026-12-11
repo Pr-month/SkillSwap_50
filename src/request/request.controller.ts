@@ -21,8 +21,6 @@ import { AccessTokenGuard } from '../auth/access-token.guard';
 import { JwtPayload } from '../auth/auth.types';
 import {
   ApiCreateRequest,
-  ApiFindAllRequests,
-  ApiFindRequest,
   ApiIncomingRequests,
   ApiOutgoingRequests,
   ApiRemoveRequest,
@@ -44,12 +42,6 @@ export class RequestController {
     return this.requestsService.create(req.user.sub, dto);
   }
 
-  @Get()
-  @ApiFindAllRequests()
-  findAll() {
-    return this.requestsService.findAll();
-  }
-
   @Get('incoming')
   @UseGuards(AccessTokenGuard)
   @ApiIncomingRequests()
@@ -62,12 +54,6 @@ export class RequestController {
   @ApiOutgoingRequests()
   findOutgoing(@Req() req: ExpressRequest & { user: JwtPayload }) {
     return this.requestsService.findOutgoing(req.user.sub);
-  }
-
-  @Get(':id')
-  @ApiFindRequest()
-  findOne(@Param('id') id: string) {
-    return this.requestsService.findOne(+id);
   }
 
   @Patch(':id')

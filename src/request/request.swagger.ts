@@ -29,13 +29,6 @@ export function ApiCreateRequest() {
   );
 }
 
-export function ApiFindAllRequests() {
-  return applyDecorators(
-    ApiOperation({ summary: 'Получить все заявки' }),
-    ApiOkResponse({ schema: { type: 'string' } }),
-  );
-}
-
 export function ApiIncomingRequests() {
   return applyDecorators(
     ApiBearerAuth(),
@@ -51,14 +44,6 @@ export function ApiOutgoingRequests() {
     ApiOperation({ summary: 'Исходящие заявки' }),
     ApiOkResponse({ type: RequestResponseDto, isArray: true }),
     ApiUnauthorizedResponse({ description: 'Нет или недействителен токен' }),
-  );
-}
-
-export function ApiFindRequest() {
-  return applyDecorators(
-    ApiOperation({ summary: 'Получить заявку по id' }),
-    ApiParam({ name: 'id', type: Number, example: 1 }),
-    ApiOkResponse({ schema: { type: 'string' } }),
   );
 }
 
