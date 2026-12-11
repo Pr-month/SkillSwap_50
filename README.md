@@ -178,3 +178,32 @@ docker compose exec backend npm run seed:admin:prod
 
 Для администратора задайте `ADMIN_EMAIL` и `ADMIN_PASSWORD` в `.env` до
 запуска контейнеров.
+## Миграции базы данных
+
+На продакшене `synchronize` отключён, поэтому схема БД изменяется только
+миграциями TypeORM. Общий DataSource для CLI находится в
+`src/database/data-source.ts` и использует те же переменные окружения, что и
+приложение (файл `.env` загружается автоматически).
+
+```bash
+# Сгенерировать миграцию по текущим изменениям сущностей
+npm run migration:generate -- src/database/migrations/AddSomething
+
+# Применить все неприменённые миграции
+npm run migration:run
+
+# Откатить последнюю применённую миграцию
+npm run migration:revert
+
+# Создать пустую миграцию для ручных изменений
+npm run migration:create -- src/database/migrations/ManualMigration
+
+# Показать статус миграций
+npm run migration:show
+```
+
+Перед запуском скриптов PostgreSQL должен быть доступен по параметрам из
+`.env` (или по значениям по умолчанию из `src/config/db.config.ts`).
+Если локальная БД уже была создана через `synchronize`, перед первым
+`migration:run` её нужно очистить: иначе начальная миграция не сможет
+создать уже существующие таблицы.
