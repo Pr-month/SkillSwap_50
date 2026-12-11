@@ -4,6 +4,7 @@ import { SkillsController } from './skills.controller';
 import { SkillsService } from './skills.service';
 import { Skill } from './entities/skill.entity';
 import { User } from '../users/entities/user.entity';
+import { FilesService } from '../files/files.service';
 
 describe('SkillsController', () => {
   let controller: SkillsController;
@@ -15,6 +16,7 @@ describe('SkillsController', () => {
         SkillsService,
         { provide: getRepositoryToken(Skill), useValue: {} },
         { provide: getRepositoryToken(User), useValue: {} },
+        FilesService,
       ],
     }).compile();
 
