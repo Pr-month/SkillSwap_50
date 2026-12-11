@@ -12,19 +12,29 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { Request as ExpressRequest } from 'express';
 import { RequestService } from './request.service';
 import { CreateRequestDto } from './dto/create-request.dto';
 import { UpdateRequestDto } from './dto/update-request.dto';
 import { AccessTokenGuard } from '../auth/access-token.guard';
 import { JwtPayload } from '../auth/auth.types';
+import {
+  ApiCreateRequest,
+  ApiIncomingRequests,
+  ApiOutgoingRequests,
+  ApiRemoveRequest,
+  ApiUpdateRequest,
+} from './request.swagger';
 
+@ApiTags('requests')
 @Controller('requests')
 export class RequestController {
   constructor(private readonly requestsService: RequestService) {}
 
   @Post()
   @UseGuards(AccessTokenGuard)
+  @ApiCreateRequest()
   create(
     @Body() dto: CreateRequestDto,
     @Req() req: ExpressRequest & { user: JwtPayload },
@@ -34,12 +44,14 @@ export class RequestController {
 
   @Get('incoming')
   @UseGuards(AccessTokenGuard)
+  @ApiIncomingRequests()
   findIncoming(@Req() req: ExpressRequest & { user: JwtPayload }) {
     return this.requestsService.findIncoming(req.user.sub);
   }
 
   @Get('outgoing')
   @UseGuards(AccessTokenGuard)
+  @ApiOutgoingRequests()
   findOutgoing(@Req() req: ExpressRequest & { user: JwtPayload }) {
     return this.requestsService.findOutgoing(req.user.sub);
   }
@@ -47,6 +59,7 @@ export class RequestController {
   @Patch(':id')
   @UseGuards(AccessTokenGuard)
   @HttpCode(HttpStatus.OK)
+  @ApiUpdateRequest()
   updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateRequestDto,
@@ -58,6 +71,7 @@ export class RequestController {
   @Delete(':id')
   @UseGuards(AccessTokenGuard)
   @HttpCode(HttpStatus.OK)
+  @ApiRemoveRequest()
   remove(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: ExpressRequest & { user: JwtPayload },
