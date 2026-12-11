@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.git
+.github
+.vscode
+.idea
+.env
+.env.*
+public
+logs
+test
+.tmp
+*.log
+.DS_Store

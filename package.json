@@ -12,6 +12,8 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "seed:admin:prod": "node dist/database/seeds/admin.seed.js",
+    "seed:categories:prod": "node dist/database/seeds/categories.seed.js",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest --config jest.config.ts",
     "test:watch": "jest --config jest.config.ts --watch",
