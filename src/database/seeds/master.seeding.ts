@@ -1,6 +1,6 @@
 import { seedSkills } from "./skills.seed";
 
-async function masterSeeding () {
+export async function masterSeeding () {
     //Категории
     //Админ
     //Пользователи
