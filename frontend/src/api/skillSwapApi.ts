@@ -6,6 +6,14 @@ import { getCookie } from '@/shared/utils/cookies';
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';  
 const URL = API_BASE_URL ? `${API_BASE_URL}` : '';
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number) {
+    super(`Request failed with status ${status}`);
+    this.status = status;
+  }
+}
 
 const checkResponse = <T>(res: Response): Promise<T> =>
   res.ok ? res.json() : res.json().then(err => Promise.reject(err));
@@ -22,6 +30,7 @@ type AuthResponse = ServerResponse<{ accessToken: string; refreshToken: string }
 
 export const getSkillsApi = async () => {
   const res = await fetch(`/api/skills`);
+  if (!res.ok) throw new ApiError(res.status);
   const checkedRes = await checkResponse<SkillResponse>(res);
   return assertSuccess(checkedRes, 'Не удалось получить навыки');
 };
