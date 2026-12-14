@@ -1,0 +1,2 @@
+backend/docker-entrypoint.sh text eol=lf
+backend/**/*.ts text eol=lf
