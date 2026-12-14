@@ -175,10 +175,11 @@ describe('Skills (e2e)', () => {
       await createSkill('Второй навык');
 
       const response = await http().get('/skills').expect(200);
-      expect(Array.isArray(response.body.skills)).toBe(true);
-      expect(response.body.total).toBeGreaterThanOrEqual(2);
-      expect(response.body.offset).toBe(0);
-      expect(response.body.limit).toBe(10);
+      const body = response.body as { skills: unknown[]; total: number; offset: number; limit: number };
+      expect(Array.isArray(body.skills)).toBe(true);
+      expect(body.total).toBeGreaterThanOrEqual(2);
+      expect(body.offset).toBe(0);
+      expect(body.limit).toBe(10);
     });
 
     it('поддерживает пагинацию', async () => {
@@ -190,9 +191,10 @@ describe('Skills (e2e)', () => {
         .get('/skills?offset=0&limit=3')
         .expect(200);
 
-      expect(response.body.skills.length).toBeLessThanOrEqual(3);
-      expect(response.body.offset).toBe(0);
-      expect(response.body.limit).toBe(3);
+      const body = response.body as { skills: unknown[]; offset: number; limit: number };
+      expect(body.skills.length).toBeLessThanOrEqual(3);
+      expect(body.offset).toBe(0);
+      expect(body.limit).toBe(3);
     });
 
     it('поддерживает сортировку', async () => {
@@ -203,11 +205,10 @@ describe('Skills (e2e)', () => {
         .get('/skills?sortBy=name&order=ASC')
         .expect(200);
 
-      const skills = response.body.skills.filter((s: { name: string }) =>
-        s.name.startsWith(prefix),
-      );
-      expect(skills.length).toBeGreaterThanOrEqual(2);
-      expect(skills[0].name).toBe(label('AAA Первый'));
+      const body = response.body as { skills: Array<{ name: string }> };
+      const skillsList = body.skills.filter((s) => s.name.startsWith(prefix));
+      expect(skillsList.length).toBeGreaterThanOrEqual(2);
+      expect(skillsList[0].name).toBe(label('AAA Первый'));
     });
   });
 
@@ -219,7 +220,8 @@ describe('Skills (e2e)', () => {
         .get(`/skills/${skill.id}`)
         .expect(200);
 
-      expect(response.body).toMatchObject({
+      const body = response.body as { skills: Array<{ id: number; name: string; description: string; authorId: number }>; total: number; offset: number; limit: number };
+      expect(body).toMatchObject({
         skills: [
           {
             id: skill.id,
@@ -254,7 +256,8 @@ describe('Skills (e2e)', () => {
         })
         .expect(201);
 
-      expect(response.body).toMatchObject({
+      const body = response.body as { skills: Array<{ id: number; name: string; description: string; authorId: number; likedByUserIds: unknown[] }>; total: number };
+      expect(body).toMatchObject({
         skills: [
           {
             name: 'JavaScript',
@@ -266,7 +269,7 @@ describe('Skills (e2e)', () => {
         total: 1,
       });
 
-      const saved = await skills.findOne({ where: { id: response.body.skills[0].id } });
+      const saved = await skills.findOne({ where: { id: body.skills[0].id } });
       expect(saved).toBeDefined();
       skillIds.push(saved!.id);
     });
@@ -299,8 +302,9 @@ describe('Skills (e2e)', () => {
         })
         .expect(201);
 
-      expect(response.body.skills[0].authorId).toBe(user.id);
-      skillIds.push(response.body.skills[0].id);
+      const body = response.body as { skills: Array<{ id: number; authorId: number }> };
+      expect(body.skills[0].authorId).toBe(user.id);
+      skillIds.push(body.skills[0].id);
     });
 
     it('отклоняет невалидные данные', async () => {
@@ -357,7 +361,8 @@ describe('Skills (e2e)', () => {
         })
         .expect(200);
 
-      expect(response.body).toMatchObject({
+      const body = response.body as { skills: Array<{ id: number; name: string; description: string }> };
+      expect(body).toMatchObject({
         skills: [
           {
             id: skill.id,
@@ -458,7 +463,8 @@ describe('Skills (e2e)', () => {
         .auth(userToken, { type: 'bearer' })
         .expect(201);
 
-      expect(response.body.skills[0].likedByUserIds).toContain(String(user.id));
+      const body = response.body as { skills: Array<{ likedByUserIds: string[] }> };
+      expect(body.skills[0].likedByUserIds).toContain(String(user.id));
 
       const updated = await skills.findOne({
         where: { id: skill.id },
@@ -513,7 +519,8 @@ describe('Skills (e2e)', () => {
         .auth(userToken, { type: 'bearer' })
         .expect(200);
 
-      expect(response.body.skills[0].likedByUserIds).not.toContain(
+      const body = response.body as { skills: Array<{ likedByUserIds: string[] }> };
+      expect(body.skills[0].likedByUserIds).not.toContain(
         String(user.id),
       );
 
