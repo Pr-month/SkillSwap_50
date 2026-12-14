@@ -28,6 +28,8 @@
     "seed:admin": "ts-node -r tsconfig-paths/register src/database/seeds/admin.seed.ts",
     "seed:categories": "ts-node -r tsconfig-paths/register src/database/seeds/categories.seed.ts",
     "seed:cities": "ts-node -r tsconfig-paths/register src/database/seeds/cities.seed.ts src/database/data/russian-cities.json",
+    "seed:skills": "ts-node -r ts-node/register src/database/seeds/skills.seed.ts",
+    "seed:all": "ts-node -r ts-node/register src/database/seeds/master.seeding.ts",
     "seed:users": "ts-node -r tsconfig-paths/register src/database/seeds/users.seed.ts",
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
