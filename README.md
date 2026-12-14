@@ -1,4 +1,14 @@
-# Добро пожаловать в проект SkillSwapAPI
+# SkillSwap
+
+## Локальный запуск
+
+Команды npm выполняйте в каталоге соответствующего приложения. Для тестов используйте Node.js 20, как в CI.
+
+1. В `backend/` скопируйте `.env.example` в `.env` и настройте PostgreSQL и JWT. Для запуска только базы из корня выполните `docker compose --env-file backend/.env up -d db`. При локальном запуске API укажите в `backend/.env` хост localhost и порт опубликованной базы.
+2. В `backend/` выполните `npm ci`, затем `npm run start:dev`. API доступен на http://localhost:3000.
+3. В другом терминале из `frontend/` выполните `npm ci`, затем `npm run dev`. Откройте http://localhost:8080. Vite перенаправляет запросы с префиксом `/api` на локальный API.
+
+Сборка и тесты запускаются отдельно в каждой папке командами `npm run build` и `npm test`.
 
 ## Документация
 [Техническое задание](https://docs.google.com/document/d/1d4o9Sb9o6lxXuqdEgKe4eRlH2s7gKrh0icJ3gyv2FD4/edit?tab=t.0#heading=h.ynonjn54b672) <br>
@@ -108,7 +118,7 @@ git pull origin week1
 ## Сидинг городов
 
 Запусти PostgreSQL, настрой подключение в `.env` и убедись, что таблица
-`cities` уже создана. Затем выполни из корня проекта:
+`cities` уже создана. Затем выполни из `backend/`:
 
 ```bash
 npm run seed:cities
@@ -119,14 +129,13 @@ npm run seed:cities
 
 ## Запуск через Docker
 
-В корне проекта есть `Dockerfile` (multi-stage сборка) и `docker-compose.yml`
+В корне проекта находится `docker-compose.yml`
 с двумя сервисами:
 
 - `db` — PostgreSQL 16 с volume для данных;
 - `backend` — NestJS-приложение из production-сборки (`dist`).
 
-Фронтенда в репозитории пока нет, поэтому отдельный сервис `frontend`
-не описан. Когда он появится, его нужно добавить в `docker-compose.yml`.
+Compose собирает API из `backend/Dockerfile`. Клиент запускайте отдельно из `frontend/` по инструкции выше.
 
 ```bash
 # Собрать образы и запустить приложение с БД
@@ -143,10 +152,10 @@ docker compose down
 docker compose down -v
 ```
 
-Compose читает переменные из `.env` (файл не обязателен — предусмотрены
+Compose читает переменные из корневого `.env` (файл не обязателен — предусмотрены
 значения по умолчанию). Порт приложения задаётся через `PORT`, порт
 PostgreSQL на хосте — через `DB_PORT_HOST`. Значения по умолчанию и секреты
-из `.env.example` подходят только для локального запуска: на сервере их
+из `backend/.env.example` подходят только для локального запуска: на сервере их
 нужно заменить. Локально compose запускает приложение с `NODE_ENV=development`,
 чтобы схема создавалась автоматически.
 
@@ -179,6 +188,8 @@ docker compose exec backend npm run seed:admin:prod
 Для администратора задайте `ADMIN_EMAIL` и `ADMIN_PASSWORD` в `.env` до
 запуска контейнеров.
 ## Миграции базы данных
+
+Выполняйте команды из `backend/`.
 
 На продакшене `synchronize` отключён, поэтому схема БД изменяется только
 миграциями TypeORM. Общий DataSource для CLI находится в
