@@ -4,6 +4,10 @@ on:
   pull_request:
     branches: ['**']
 
+defaults:
+  run:
+    working-directory: backend
+
 jobs:
   lint:
     name: Run Linter
@@ -53,7 +57,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
+          POSTGRES_DB: test
         ports:
           - 5432:5432
         options: >-
@@ -63,7 +67,7 @@ jobs:
           --health-retries=5
 
     env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/test
       NODE_ENV: test
 
     steps:
@@ -77,6 +81,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Configure isolated test database
+        run: |
+          sed -e 's/^DB_USER=.*/DB_USER=postgres/' \
+              -e 's/^DB_PASSWORD=.*/DB_PASSWORD=postgres/' \
+              .env.test.local.example > .env.test.local
 
       - name: Run e2e tests
         run: npm run test:e2e
