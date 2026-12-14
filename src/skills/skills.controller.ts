@@ -11,15 +11,14 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
 import { SkillsService } from './skills.service';
 import { CreateSkillDto } from './dto/create-skill.dto';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
 import { PaginatedSkillsResponseDto } from './dto/skill-response.dto';
 import { UpdateSkillDto } from './dto/update-skill.dto';
 import { AccessTokenGuard } from '../auth/access-token.guard';
-import { JwtPayload } from '../auth/auth.types';
 import { User } from '../users/entities/user.entity';
+import type { AuthRequest } from '../auth/auth.types';
 
 @Controller('skills')
 export class SkillsController {
@@ -28,7 +27,7 @@ export class SkillsController {
   @Post()
   @UseGuards(AccessTokenGuard)
   async create(
-    @Req() req: Request & { user: JwtPayload },
+    @Req() req: AuthRequest,
     @Body() createSkillDto: CreateSkillDto,
   ): Promise<PaginatedSkillsResponseDto> {
     const skill = await this.skillsService.create(createSkillDto, req.user.sub);
@@ -65,7 +64,7 @@ export class SkillsController {
   @UseGuards(AccessTokenGuard)
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: Request & { user: JwtPayload },
+    @Req() req: AuthRequest,
     @Body() updateSkillDto: UpdateSkillDto,
   ): Promise<PaginatedSkillsResponseDto> {
     const skill = await this.skillsService.update(
@@ -80,7 +79,7 @@ export class SkillsController {
   @UseGuards(AccessTokenGuard)
   remove(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: Request & { user: JwtPayload },
+    @Req() req: AuthRequest,
   ): Promise<{ id: number }> {
     return this.skillsService.remove(id, req.user.sub);
   }
@@ -89,7 +88,7 @@ export class SkillsController {
   @UseGuards(AccessTokenGuard)
   async addToFavorite(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: Request & { user: JwtPayload },
+    @Req() req: AuthRequest,
   ): Promise<PaginatedSkillsResponseDto> {
     const skill = await this.skillsService.addToFavorite(id, req.user.sub);
     return { skills: [skill], total: 1, offset: 0, limit: 1 };
@@ -99,7 +98,7 @@ export class SkillsController {
   @UseGuards(AccessTokenGuard)
   async removeFromFavorite(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: Request & { user: JwtPayload },
+    @Req() req: AuthRequest,
   ): Promise<PaginatedSkillsResponseDto> {
     const skill = await this.skillsService.removeFromFavorite(id, req.user.sub);
     return { skills: [skill], total: 1, offset: 0, limit: 1 };

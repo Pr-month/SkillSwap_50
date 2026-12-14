@@ -6,9 +6,22 @@ import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import type { ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import helmet from 'helmet';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Защитные заголовки применяются до регистрации статики и Swagger.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // Safari не должен переводить локальный HTTP на HTTPS при разработке.
+          upgradeInsecureRequests:
+            process.env.NODE_ENV === 'development' ? null : [],
+        },
+      },
+    }),
+  );
   app.useStaticAssets(join(process.cwd(), 'public', 'uploads'), {
     prefix: '/uploads',
     index: false,

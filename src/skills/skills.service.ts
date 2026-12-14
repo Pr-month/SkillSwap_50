@@ -2,24 +2,29 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsOrder, In, Repository } from 'typeorm';
+import { FindOptionsOrder, In, Like, Repository } from 'typeorm';
 import { Skill } from './entities/skill.entity';
 import { User } from '../users/entities/user.entity';
 import { CreateSkillDto } from './dto/create-skill.dto';
 import { PaginationQueryDto, SortOrder } from './dto/pagination-query.dto';
 import { SkillResponseDto } from './dto/skill-response.dto';
 import { UpdateSkillDto } from './dto/update-skill.dto';
+import { FilesService } from '../files/files.service';
 
 @Injectable()
 export class SkillsService {
+  private readonly logger = new Logger(SkillsService.name);
+
   constructor(
     @InjectRepository(Skill)
     private readonly skillsRepository: Repository<Skill>,
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    private readonly filesService: FilesService,
   ) {}
 
   async findSimilarUsers(skillId: number): Promise<User[]> {
@@ -171,8 +176,41 @@ export class SkillsService {
       throw new ForbiddenException('You can only delete your own skills');
     }
 
-    // Image URLs can be shared by different skills and do not establish file ownership.
+    const imageUrls = [...new Set(skill.images ?? [])];
+    // Delete the database record first. On database failure the files are kept.
     await this.skillsRepository.remove(skill);
+
+    for (const url of imageUrls) {
+      const filename = this.filesService.getUploadedFilename(url);
+      if (!filename) {
+        // Do not delete external files or interpret arbitrary paths as filenames.
+        continue;
+      }
+
+      try {
+        // Upload URLs are not exclusive to a skill: they may also be used
+        // by another skill, or as a user's avatar.
+        const stillUsedBySkill = await this.skillsRepository.exists({
+          where: { images: Like(`%${filename}%`) },
+        });
+        if (stillUsedBySkill) {
+          continue;
+        }
+
+        const stillUsedAsAvatar = await this.usersRepository.exists({
+          where: { avatar: Like(`%${filename}%`) },
+        });
+        if (!stillUsedAsAvatar) {
+          await this.filesService.deleteUploadedImage(url);
+        }
+      } catch (error) {
+        // The skill is already removed; do not report the entire deletion
+        // as failed because one file could not be cleaned up.
+        const reason = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`Could not clean up image ${filename}: ${reason}`);
+      }
+    }
+
     return { id };
   }
 

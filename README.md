@@ -116,3 +116,94 @@ npm run seed:cities
 
 Команда добавляет недостающие города из JSON в репозитории. При повторном
 запуске существующие записи и их ID сохраняются.
+
+## Запуск через Docker
+
+В корне проекта есть `Dockerfile` (multi-stage сборка) и `docker-compose.yml`
+с двумя сервисами:
+
+- `db` — PostgreSQL 16 с volume для данных;
+- `backend` — NestJS-приложение из production-сборки (`dist`).
+
+Фронтенда в репозитории пока нет, поэтому отдельный сервис `frontend`
+не описан. Когда он появится, его нужно добавить в `docker-compose.yml`.
+
+```bash
+# Собрать образы и запустить приложение с БД
+docker compose up --build -d
+
+# Приложение:     http://localhost:3000
+# Swagger:        http://localhost:3000/api/docs
+# Логи backend:   docker compose logs -f backend
+
+# Остановить контейнеры
+docker compose down
+
+# Остановить и удалить БД и загруженные файлы
+docker compose down -v
+```
+
+Compose читает переменные из `.env` (файл не обязателен — предусмотрены
+значения по умолчанию). Порт приложения задаётся через `PORT`, порт
+PostgreSQL на хосте — через `DB_PORT_HOST`. Значения по умолчанию и секреты
+из `.env.example` подходят только для локального запуска: на сервере их
+нужно заменить. Локально compose запускает приложение с `NODE_ENV=development`,
+чтобы схема создавалась автоматически.
+
+При старте контейнер применяет миграции, если в образе есть
+`dist/database/data-source.js`. Если миграций в текущей ветке ещё нет,
+схема создаётся через `synchronize` в `development`-режиме. Для
+production-запуска:
+
+```env
+NODE_ENV=production
+DB_SYNCHRONIZE=false
+RUN_MIGRATIONS=true
+```
+
+`RUN_MIGRATIONS` также можно выставить в `false`, если миграции
+применяются отдельной командой или на этапе деплоя.
+
+Загруженные пользователями файлы сохраняются в volume `uploads_data`,
+данные PostgreSQL — в `postgres_data`.
+
+### Начальные данные в контейнере
+
+После запуска БД можно наполнить её начальными данными:
+
+```bash
+docker compose exec backend npm run seed:categories:prod
+docker compose exec backend npm run seed:admin:prod
+```
+
+Для администратора задайте `ADMIN_EMAIL` и `ADMIN_PASSWORD` в `.env` до
+запуска контейнеров.
+## Миграции базы данных
+
+На продакшене `synchronize` отключён, поэтому схема БД изменяется только
+миграциями TypeORM. Общий DataSource для CLI находится в
+`src/database/data-source.ts` и использует те же переменные окружения, что и
+приложение (файл `.env` загружается автоматически).
+
+```bash
+# Сгенерировать миграцию по текущим изменениям сущностей
+npm run migration:generate -- src/database/migrations/AddSomething
+
+# Применить все неприменённые миграции
+npm run migration:run
+
+# Откатить последнюю применённую миграцию
+npm run migration:revert
+
+# Создать пустую миграцию для ручных изменений
+npm run migration:create -- src/database/migrations/ManualMigration
+
+# Показать статус миграций
+npm run migration:show
+```
+
+Перед запуском скриптов PostgreSQL должен быть доступен по параметрам из
+`.env` (или по значениям по умолчанию из `src/config/db.config.ts`).
+Если локальная БД уже была создана через `synchronize`, перед первым
+`migration:run` её нужно очистить: иначе начальная миграция не сможет
+создать уже существующие таблицы.
