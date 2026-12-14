@@ -11,6 +11,17 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import {
+  ApiSkills,
+  ApiCreateSkill,
+  ApiGetSkills,
+  ApiGetSkillById,
+  ApiGetSimilarUsers,
+  ApiUpdateSkill,
+  ApiDeleteSkill,
+  ApiAddToFavorite,
+  ApiRemoveFromFavorite,
+} from './skills.swagger';
 import { SkillsService } from './skills.service';
 import { CreateSkillDto } from './dto/create-skill.dto';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
@@ -20,12 +31,14 @@ import { AccessTokenGuard } from '../auth/access-token.guard';
 import { User } from '../users/entities/user.entity';
 import type { AuthRequest } from '../auth/auth.types';
 
+@ApiSkills()
 @Controller('skills')
 export class SkillsController {
   constructor(private readonly skillsService: SkillsService) {}
 
   @Post()
   @UseGuards(AccessTokenGuard)
+  @ApiCreateSkill()
   async create(
     @Req() req: AuthRequest,
     @Body() createSkillDto: CreateSkillDto,
@@ -35,6 +48,7 @@ export class SkillsController {
   }
 
   @Get()
+  @ApiGetSkills()
   async findAll(
     @Query() paginationQuery: PaginationQueryDto,
   ): Promise<PaginatedSkillsResponseDto> {
@@ -48,11 +62,13 @@ export class SkillsController {
   }
 
   @Get(':id/similar')
+  @ApiGetSimilarUsers()
   findSimilar(@Param('id', ParseIntPipe) id: number): Promise<User[]> {
     return this.skillsService.findSimilarUsers(id);
   }
 
   @Get(':id')
+  @ApiGetSkillById()
   async findOne(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<PaginatedSkillsResponseDto> {
@@ -62,6 +78,7 @@ export class SkillsController {
 
   @Patch(':id')
   @UseGuards(AccessTokenGuard)
+  @ApiUpdateSkill()
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: AuthRequest,
@@ -77,6 +94,7 @@ export class SkillsController {
 
   @Delete(':id')
   @UseGuards(AccessTokenGuard)
+  @ApiDeleteSkill()
   remove(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: AuthRequest,
@@ -86,6 +104,7 @@ export class SkillsController {
 
   @Post(':id/favorite')
   @UseGuards(AccessTokenGuard)
+  @ApiAddToFavorite()
   async addToFavorite(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: AuthRequest,
@@ -96,6 +115,7 @@ export class SkillsController {
 
   @Delete(':id/favorite')
   @UseGuards(AccessTokenGuard)
+  @ApiRemoveFromFavorite()
   async removeFromFavorite(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: AuthRequest,
