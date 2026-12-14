@@ -1,0 +1,3 @@
+export const MAIL_OPTIONS = 'MAIL_OPTIONS';
+
+export const MAIL_TRANSPORTER = 'MAIL_TRANSPORTER';

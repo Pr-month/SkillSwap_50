@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import appConfig from './config/app.config';
 import { dbConfig, TDbConfig } from './config/db.config';
+import { mailConfig } from './config/mail.config';
 import { UsersModule } from './users/users.module';
 import { AllExceptionsFilter } from './common/filters/all-exception.filter';
 import { SkillsModule } from './skills/skills.module';
@@ -16,12 +17,13 @@ import { RequestModule } from './request/request.module';
 import { CitiesModule } from './cities/cities.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ThrottlerGuard, ThrottlerModule, minutes } from '@nestjs/throttler';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, dbConfig],
+      load: [appConfig, dbConfig, mailConfig],
     }),
     ThrottlerModule.forRoot({
       errorMessage: 'Превышен лимит запросов. Повторите попытку позже.',
@@ -39,6 +41,7 @@ import { ThrottlerGuard, ThrottlerModule, minutes } from '@nestjs/throttler';
     RequestModule,
     CitiesModule,
     NotificationsModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [
