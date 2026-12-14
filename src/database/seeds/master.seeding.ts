@@ -5,5 +5,5 @@ async function masterSeeding () {
     //Админ
     //Пользователи
     //Города
-    seedSkills();
+    await seedSkills();
 }
