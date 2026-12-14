@@ -11,6 +11,7 @@
 Сборка и тесты запускаются отдельно в каждой папке командами `npm run build` и `npm test`.
 
 ## Документация
+
 [Техническое задание](https://docs.google.com/document/d/1d4o9Sb9o6lxXuqdEgKe4eRlH2s7gKrh0icJ3gyv2FD4/edit?tab=t.0#heading=h.ynonjn54b672) <br>
 [Макет](https://www.figma.com/design/bKwOakHJI7Z2mh2zVCBphP/SkillSwap---Для-разработчиков?node-id=0-1&p=f&t=HH7S4bYwVVtxLM6z-0)
 
@@ -129,26 +130,28 @@ npm run seed:cities
 
 ## Запуск через Docker
 
-В корне проекта находится `docker-compose.yml`
-с двумя сервисами:
+В корне проекта находится `docker-compose.yml` с четырьмя сервисами:
 
 - `db` — PostgreSQL 16 с volume для данных;
+- `redis` — Redis для очереди BullMQ;
+- `mailpit` — локальный SMTP-сервер и веб-интерфейс для писем;
 - `backend` — NestJS-приложение из production-сборки (`dist`).
 
 Compose собирает API из `backend/Dockerfile`. Клиент запускайте отдельно из `frontend/` по инструкции выше.
 
 ```bash
-# Собрать образы и запустить приложение с БД
+# Собрать образы и запустить приложение с БД, Redis и Mailpit
 docker compose up --build -d
 
 # Приложение:     http://localhost:3000
 # Swagger:        http://localhost:3000/api/docs
+# Письма:         http://localhost:8025
 # Логи backend:   docker compose logs -f backend
 
 # Остановить контейнеры
 docker compose down
 
-# Остановить и удалить БД и загруженные файлы
+# Остановить и удалить БД, Redis и загруженные файлы
 docker compose down -v
 ```
 
@@ -158,6 +161,12 @@ PostgreSQL на хосте — через `DB_PORT_HOST`. Значения по 
 из `backend/.env.example` подходят только для локального запуска: на сервере их
 нужно заменить. Локально compose запускает приложение с `NODE_ENV=development`,
 чтобы схема создавалась автоматически.
+
+В compose очередь BullMQ включена по умолчанию (`QUEUE_ENABLED=true`) и
+использует сервис `redis`. Письма отправляются в Mailpit (`MAIL_ENABLED=true`,
+`MAIL_HOST=mailpit`, `MAIL_PORT=1025`); интерфейс доступен на
+http://localhost:8025. Для реального SMTP переопределите `MAIL_*` в
+корневом `.env`.
 
 При старте контейнер применяет миграции, если в образе есть
 `dist/database/data-source.js`. Если миграций в текущей ветке ещё нет,
@@ -218,3 +227,75 @@ npm run migration:show
 Если локальная БД уже была создана через `synchronize`, перед первым
 `migration:run` её нужно очистить: иначе начальная миграция не сможет
 создать уже существующие таблицы.
+
+## Очередь писем на BullMQ
+
+Регистрация и заявки на обмен не ждут SMTP. Приложение добавляет задачу в
+очередь `email` в Redis и сразу отвечает клиенту, а отдельный
+`EmailWorkerService` забирает задачу и отправляет письмо. Если SMTP временно
+недоступен, BullMQ повторяет попытку с экспоненциальной задержкой.
+
+Что отправляется через очередь:
+
+- подтверждение регистрации (`registration-confirmation-<userId>`);
+- уведомление получателю о новой заявке (`request-<id>-new`);
+- уведомление отправителю о принятии или отклонении заявки
+  (`request-<id>-accepted` / `request-<id>-rejected`).
+
+### Локальный запуск
+
+1. Поднимите Redis и SMTP-заглушку Mailpit:
+
+   ```bash
+   docker compose up -d redis mailpit
+   ```
+
+2. Создайте `backend/.env` из `backend/.env.example` и включите очередь и
+   отправку:
+
+   ```dotenv
+   QUEUE_ENABLED=true
+   REDIS_HOST=localhost
+   REDIS_PORT=6379
+   MAIL_ENABLED=true
+   MAIL_HOST=127.0.0.1
+   MAIL_PORT=1025
+   MAIL_SECURE=false
+   ```
+
+3. Запустите API из `backend/` и откройте Mailpit:
+
+   ```bash
+   cd backend
+   npm run start:dev
+   ```
+
+   Письма видны на [http://localhost:8025](http://localhost:8025).
+
+Если Redis не запущен, приложение всё равно стартует: `QUEUE_ENABLED=false`
+отключает очередь, а письмо отправляется напрямую. При включённой очереди и
+недоступном Redis `MailService` логирует ошибку и также переходит на прямую
+отправку, поэтому регистрация не завершается ошибкой из-за почты.
+
+### Переменные окружения
+
+| Переменная                    | По умолчанию                       | Назначение                                                 |
+| ----------------------------- | ---------------------------------- | ---------------------------------------------------------- |
+| `QUEUE_ENABLED`               | `false` без Redis-настроек         | Включает BullMQ                                            |
+| `REDIS_URL`                   | —                                  | `redis://user:pass@host:6379/0`; приоритетнее `REDIS_HOST` |
+| `REDIS_HOST` / `REDIS_PORT`   | `localhost` / `6379`               | Подключение к Redis                                        |
+| `REDIS_PASSWORD` / `REDIS_DB` | — / `0`                            | Пароль и номер БД Redis                                    |
+| `EMAIL_QUEUE_NAME`            | `email`                            | Имя очереди                                                |
+| `EMAIL_QUEUE_ATTEMPTS`        | `3`                                | Всего попыток обработки задачи                             |
+| `EMAIL_QUEUE_BACKOFF_MS`      | `1000`                             | Базовая задержка экспоненциального повтора                 |
+| `EMAIL_QUEUE_CONCURRENCY`     | `1`                                | Сколько писем Worker обрабатывает одновременно             |
+| `MAIL_ENABLED`                | `false`                            | `true` — реальная отправка, `false` — только запись в лог  |
+| `MAIL_HOST` / `MAIL_PORT`     | `smtp.example.com` / `465`         | SMTP-сервер                                                |
+| `MAIL_SECURE`                 | `true` для 465                     | SSL для 465, `false` для STARTTLS/Mailpit                  |
+| `MAIL_USER` / `MAIL_PASSWORD` | —                                  | Учётные данные SMTP                                        |
+| `MAIL_FROM`                   | `"No Reply" <noreply@example.com>` | Адрес отправителя                                          |
+
+Завершённые задачи удаляются автоматически (24 часа или 1000 задач), неудачные
+хранятся 7 дней (до 5000 задач). Worker запускается в том же процессе, что и
+API; для горизонтального масштабирования его можно вынести в отдельный запуск
+`EmailWorkerService` без изменения producer-а.

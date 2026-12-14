@@ -16,6 +16,7 @@ import { RequestModule } from './request/request.module';
 import { CitiesModule } from './cities/cities.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ThrottlerGuard, ThrottlerModule, minutes } from '@nestjs/throttler';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { ThrottlerGuard, ThrottlerModule, minutes } from '@nestjs/throttler';
     RequestModule,
     CitiesModule,
     NotificationsModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [
