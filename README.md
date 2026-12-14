@@ -127,6 +127,52 @@ npm run seed:cities
 Команда добавляет недостающие города из JSON в репозитории. При повторном
 запуске существующие записи и их ID сохраняются.
 
+## Вход через Яндекс (OAuth 2.0)
+
+1. Создайте приложение на [oauth.yandex.ru](https://oauth.yandex.ru/) и включите
+   доступ к email (`login:email`) и основной информации (`login:info`).
+2. Укажите Redirect URI, например
+   `http://localhost:3000/auth/yandex/callback`.
+3. Заполните переменные в `backend/.env`:
+
+```dotenv
+YANDEX_CLIENT_ID=...
+YANDEX_CLIENT_SECRET=...
+YANDEX_CALLBACK_URL=http://localhost:3000/auth/yandex/callback
+FRONTEND_URL=http://localhost:8080
+```
+
+Эндпоинты:
+
+- `GET /auth/yandex/login` — редирект на страницу авторизации Яндекса;
+- `GET /auth/yandex/callback` — завершает вход и редиректит на фронтенд;
+- `POST /auth/oauth/link` — явно привязывает Яндекс к текущему пользователю.
+
+Привязки хранятся в таблице `oauth_accounts` с уникальным ограничением
+`(provider, providerId)`. При повторном входе пользователь ищется по этой паре,
+а не по email, поэтому смена email в Яндексе не создаёт новый пустой профиль.
+
+Сценарии callback:
+
+1. Привязка уже есть — вход в связанный аккаунт, локальный email не меняется.
+2. Привязки нет, а email занят — редирект на
+   `FRONTEND_URL/oauth/callback?error=oauth_account_link_required&provider=yandex&email=...&linkToken=...`.
+   Фронтенд должен предложить войти в существующий аккаунт по паролю, после чего
+   вызвать `POST /auth/oauth/link` с `Authorization: Bearer <accessToken>` и телом
+   `{ "linkToken": "..." }`. Токен привязки действует 10 минут.
+3. Ни привязки, ни пользователя с таким email нет — пользователь и привязка
+   создаются в одной транзакции, после чего фронтенд получает токены.
+
+Для production-базы примените миграцию:
+
+```bash
+npm run migration:run
+```
+
+`YANDEX_CLIENT_SECRET` хранится только в `.env` и не должен попадать в
+репозиторий. Если секрет уже был закоммичен, перевыпустите его в кабинете
+Яндекса.
+
 ## Запуск через Docker
 
 В корне проекта находится `docker-compose.yml`

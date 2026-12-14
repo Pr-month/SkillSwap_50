@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserGender, UserRole } from '../../users/users.enums';
+import { OAuthProvider } from '../oauth.enums';
 
 class CityInAuthUserDto {
   @ApiProperty({ example: 1 })
@@ -55,4 +56,12 @@ export class RefreshResponseDto {
 
   @ApiProperty()
   refreshToken!: string;
+}
+
+export class LinkOAuthAccountResponseDto {
+  @ApiProperty({ example: true })
+  linked!: boolean;
+
+  @ApiProperty({ enum: OAuthProvider, example: OAuthProvider.YANDEX })
+  provider!: OAuthProvider;
 }

@@ -1,1 +1,1 @@
-export const skillsData = []
+export const skillsData = [];
