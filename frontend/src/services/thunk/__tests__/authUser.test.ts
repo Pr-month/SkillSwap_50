@@ -3,42 +3,83 @@ import { fetchUser, loginUser, logoutUserApi } from '../authUser';
 import { AUTH_USER_SLICE } from '../../slices/slicesName';
 
 vi.mock('@/shared/mocks/authMock', () => ({
-  getUserApi: vi.fn(),
   logoutApi: vi.fn(),
 }));
 
 vi.mock('@/api/skillSwapApi', () => ({
   loginUserApi: vi.fn(),
+  getCurrentUserApi: vi.fn(),
 }));
 
 vi.mock('@/shared/utils/cookies', () => ({
   setCookie: vi.fn(),
   deleteCookie: vi.fn(),
+  getCookie: vi.fn(),
 }));
 
 describe('authUser thunks', () => {
   afterEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     localStorage.clear();
   });
 
   describe('fetchUser', () => {
-    test('успешный запрос', async () => {
-      const { getUserApi } = await import('@/shared/mocks/authMock');
-      const user = { id: '1', name: 'Test' };
-      (getUserApi as jest.Mock).mockResolvedValue(user);
+    test('запрашивает текущего пользователя, если есть токен, и сохраняет данные для шапки', async () => {
+      const { getCurrentUserApi } = await import('@/api/skillSwapApi');
+      const { getCookie } = await import('@/shared/utils/cookies');
+      const currentUser = {
+        id: 1,
+        name: 'Анна',
+        about: 'Люблю учиться',
+        city: { id: 2, name: 'Москва' },
+        gender: 'FEMALE',
+        avatar: '/uploads/avatar.jpg',
+        age: 25,
+      };
+      (getCookie as jest.Mock).mockReturnValue('access-token');
+      (getCurrentUserApi as jest.Mock).mockResolvedValue(currentUser);
 
       const dispatch = vi.fn();
       const thunk = fetchUser();
       const result = await thunk(dispatch, () => ({}), undefined);
 
       expect(result.type).toBe(`${AUTH_USER_SLICE}/fetchUser/fulfilled`);
-      expect(result.payload).toEqual(user);
+      expect(getCookie).toHaveBeenCalledWith('accessToken');
+      expect(result.payload).toEqual({
+        user: {
+          _id: '1',
+          name: 'Анна',
+          image: '/uploads/avatar.jpg',
+          city: 'Москва',
+          gender: 'female',
+          birthdayDate: '',
+          description: 'Люблю учиться',
+          likes: [],
+          wantsToLearn: [],
+          createdAt: '',
+        },
+      });
+    });
+
+    test('не отправляет запрос без токена', async () => {
+      const { getCurrentUserApi } = await import('@/api/skillSwapApi');
+      const { getCookie } = await import('@/shared/utils/cookies');
+      (getCookie as jest.Mock).mockReturnValue(undefined);
+
+      const dispatch = vi.fn();
+      const thunk = fetchUser();
+      const result = await thunk(dispatch, () => ({}), undefined);
+
+      expect(result.type).toBe(`${AUTH_USER_SLICE}/fetchUser/rejected`);
+      expect(result.payload).toBe('Токен отсутствует');
+      expect(getCurrentUserApi).not.toHaveBeenCalled();
     });
 
     test('ошибка запроса', async () => {
-      const { getUserApi } = await import('@/shared/mocks/authMock');
-      (getUserApi as jest.Mock).mockRejectedValue('error');
+      const { getCurrentUserApi } = await import('@/api/skillSwapApi');
+      const { getCookie } = await import('@/shared/utils/cookies');
+      (getCookie as jest.Mock).mockReturnValue('access-token');
+      (getCurrentUserApi as jest.Mock).mockRejectedValue('error');
 
       const dispatch = vi.fn();
       const thunk = fetchUser();

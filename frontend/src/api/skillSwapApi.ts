@@ -174,12 +174,26 @@ export type TSkillsResponse = {
   limit: number;
 };
 
+export type TCurrentUser = {
+  id: number;
+  name: string;
+  about: string | null;
+  city: { id: number; name: string } | null;
+  gender: 'MALE' | 'FEMALE' | null;
+  avatar: string | null;
+  age: number | null;
+};
+
 export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
   return requestWithAuth<TSkillsResponse | Skill[]>(`${API_BASE_URL}/skills`);
 };
 
 export const getUsersApi = async () => {
   return requestWithAuth<User[]>(`${API_BASE_URL}/users/all`);
+};
+
+export const getCurrentUserApi = (): Promise<TCurrentUser> => {
+  return requestWithAuth<TCurrentUser>(`${API_BASE_URL}/users/me`);
 };
 
 export type LoginData = {

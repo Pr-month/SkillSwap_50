@@ -2,7 +2,7 @@ import { useState, ReactNode, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from './AuthContext';
 import { AuthState, User } from '../lib/types';
-import { SESSION_EXPIRED_EVENT } from '@/shared/utils/session';
+import { SESSION_EXPIRED_EVENT, clearAuthSession } from '@/shared/utils/session';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [authState, setAuthState] = useState<AuthState>(() => {
@@ -41,11 +41,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('auth');
+    clearAuthSession();
     setAuthState({ isAuthenticated: false, user: null });
     navigate('/');
-    localStorage.removeItem('registrationData');
-    localStorage.removeItem('refreshToken');
   };
 
   useEffect(() => {

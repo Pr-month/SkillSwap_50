@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { getSkillsApi, getUsersApi, loginUserApi, updateProfileApi } from '../skillSwapApi';
+import {
+  getCurrentUserApi,
+  getSkillsApi,
+  getUsersApi,
+  loginUserApi,
+  updateProfileApi,
+} from '../skillSwapApi';
 import type { TUpdateProfileData } from '../skillSwapApi';
 import { SESSION_EXPIRED_EVENT } from '@/shared/utils/session';
 
@@ -118,6 +124,28 @@ describe('skillSwapApi', () => {
 
     const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(options.headers).not.toHaveProperty('Authorization');
+  });
+
+  test('получает текущего пользователя по GET /users/me с Bearer-токеном', async () => {
+    document.cookie = 'accessToken=me-token; path=/';
+    const currentUser = {
+      id: 1,
+      name: 'Анна',
+      about: 'Люблю учиться',
+      city: { id: 2, name: 'Москва' },
+      gender: 'FEMALE',
+      avatar: '/uploads/avatar.jpg',
+      age: 25,
+    };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(currentUser), { status: 200 }));
+
+    await expect(getCurrentUserApi()).resolves.toEqual(currentUser);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/users/me`);
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer me-token',
+    });
   });
 
   test('при 401 обновляет пару токенов через POST /auth/refresh и повторяет запрос', async () => {
