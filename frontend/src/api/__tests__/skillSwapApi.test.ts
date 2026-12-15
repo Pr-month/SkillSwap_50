@@ -1,0 +1,293 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { getSkillsApi, getUsersApi, loginUserApi, updateProfileApi } from '../skillSwapApi';
+import type { TUpdateProfileData } from '../skillSwapApi';
+import { SESSION_EXPIRED_EVENT } from '@/shared/utils/session';
+
+const API_BASE_URL = (import.meta.env.VITE_SKILLSWAP_API_URL || '/api').replace(/\/+$/, '');
+
+const profileData: TUpdateProfileData = {
+  name: 'Анна',
+  birthdate: '1990-01-01T00:00:00.000Z',
+  gender: 'Женский',
+  city: 'Москва',
+  description: 'Описание',
+};
+
+describe('skillSwapApi', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    document.cookie = 'accessToken=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    localStorage.clear();
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    document.cookie = 'accessToken=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  test('возвращает тело успешного ответа как есть, без success и data', async () => {
+    const body = [{ category: 'Бизнес и карьера', subcategory: 'Продажи и переговоры', subcategoryId: 'bc003' }];
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
+
+    await expect(getSkillsApi()).resolves.toEqual(body);
+  });
+
+  test('не вызывает json() для ответа с пустым телом', async () => {
+    const json = vi.fn();
+    const text = vi.fn().mockResolvedValue('');
+    fetchMock.mockResolvedValue({ ok: true, status: 200, text, json } as unknown as Response);
+
+    await expect(updateProfileApi(profileData)).resolves.toBeUndefined();
+    expect(json).not.toHaveBeenCalled();
+  });
+
+  test('не вызывает json() для ответа 204', async () => {
+    const json = vi.fn();
+    fetchMock.mockResolvedValue({ ok: true, status: 204, json } as unknown as Response);
+
+    await expect(updateProfileApi(profileData)).resolves.toBeUndefined();
+    expect(json).not.toHaveBeenCalled();
+  });
+
+  test('отклоняет запрос с телом ошибки бэкенда при res.ok = false', async () => {
+    const error = { statusCode: 401, message: 'Неверный email или пароль' };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(error), { status: 401 }));
+
+    await expect(loginUserApi({ email: 'anna@example.com', password: 'password123' })).rejects.toEqual(
+      error,
+    );
+  });
+
+  test('возвращает тело ответа, если у response нет метода text()', async () => {
+    const body = { accessToken: 'token', user: { id: 1, name: 'Анна' } };
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue(body),
+    });
+
+    await expect(loginUserApi({ email: 'anna@example.com', password: 'password123' })).resolves.toEqual(
+      body,
+    );
+  });
+
+  test('передаёт accessToken в Authorization с префиксом Bearer при обновлении профиля', async () => {
+    document.cookie = 'accessToken=profile-token; path=/';
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ user: {} }), { status: 200 }));
+
+    await updateProfileApi(profileData);
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer profile-token',
+    });
+  });
+
+  test('передаёт Bearer-токен в запросе каталога', async () => {
+    document.cookie = 'accessToken=catalog-token; path=/';
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [], total: 0, offset: 0, limit: 10 }), {
+        status: 200,
+      }),
+    );
+
+    await getSkillsApi();
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer catalog-token',
+    });
+  });
+
+  test('открывает каталог без токена: запрос уходит без Authorization', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [], total: 0, offset: 0, limit: 10 }), {
+        status: 200,
+      }),
+    );
+
+    await expect(getSkillsApi()).resolves.toEqual({
+      skills: [],
+      total: 0,
+      offset: 0,
+      limit: 10,
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).not.toHaveProperty('Authorization');
+  });
+
+  test('при 401 обновляет пару токенов через POST /auth/refresh и повторяет запрос', async () => {
+    const users = [{ _id: '1', name: 'Анна', email: 'anna@example.com' }];
+    localStorage.setItem('refreshToken', 'old-refresh');
+    document.cookie = 'accessToken=old-access; path=/';
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ statusCode: 401, message: 'Unauthorized' }), {
+          status: 401,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify(users), { status: 200 }));
+
+    await expect(getUsersApi()).resolves.toEqual(users);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/users/all');
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      headers: { Authorization: 'Bearer old-access' },
+    });
+    expect(fetchMock.mock.calls[1]).toEqual([
+      '/api/auth/refresh',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json;charset=utf-8',
+        },
+        body: JSON.stringify({ refreshToken: 'old-refresh' }),
+      },
+    ]);
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({
+      headers: { Authorization: 'Bearer new-access' },
+    });
+    expect(localStorage.getItem('refreshToken')).toBe('new-refresh');
+    expect(document.cookie).toContain('accessToken=new-access');
+  });
+
+  test('не повторяет запрос без refreshToken и предлагает войти заново', async () => {
+    const error = { statusCode: 401, message: 'Unauthorized' };
+    const onSessionExpired = vi.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    document.cookie = 'accessToken=old-access; path=/';
+    localStorage.setItem('auth', JSON.stringify({ isAuthenticated: true, user: null }));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }));
+
+    await expect(getUsersApi()).rejects.toEqual(error);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+    expect(localStorage.getItem('auth')).toBeNull();
+    expect(document.cookie).not.toContain('accessToken=old-access');
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  });
+
+  test('очищает сессию, если обновить токены не удалось', async () => {
+    const error = { statusCode: 401, message: 'jwt expired' };
+    localStorage.setItem('refreshToken', 'expired-refresh');
+    document.cookie = 'accessToken=old-access; path=/';
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ statusCode: 401, message: 'Доступ запрещен' }), {
+          status: 401,
+        }),
+      );
+
+    await expect(getUsersApi()).rejects.toEqual(error);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+    expect(document.cookie).not.toContain('accessToken=old-access');
+  });
+
+  test('повторяет запрос только один раз', async () => {
+    const error = { statusCode: 401, message: 'Unauthorized' };
+    localStorage.setItem('refreshToken', 'old-refresh');
+    document.cookie = 'accessToken=old-access; path=/';
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }));
+
+    await expect(getUsersApi()).rejects.toEqual(error);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+  });
+
+  test('использует один запрос обновления для параллельных 401', async () => {
+    const users = [{ _id: '1', name: 'Анна', email: 'anna@example.com' }];
+    localStorage.setItem('refreshToken', 'old-refresh');
+    document.cookie = 'accessToken=old-access; path=/';
+
+    let resolveRefresh: (response: Response) => void = () => undefined;
+    const refreshResponse = new Promise<Response>(resolve => {
+      resolveRefresh = resolve;
+    });
+    let usersRequests = 0;
+    fetchMock.mockImplementation((url: string) => {
+      if (url === '/api/auth/refresh') return refreshResponse;
+      usersRequests += 1;
+      if (usersRequests <= 2) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ statusCode: 401, message: 'Unauthorized' }), {
+            status: 401,
+          }),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify(users), { status: 200 }));
+    });
+
+    const firstRequest = getUsersApi();
+    const secondRequest = getUsersApi();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    resolveRefresh(
+      new Response(JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }), {
+        status: 200,
+      }),
+    );
+
+    await expect(Promise.all([firstRequest, secondRequest])).resolves.toEqual([users, users]);
+    expect(
+      fetchMock.mock.calls.filter(([url]) => url === '/api/auth/refresh'),
+    ).toHaveLength(1);
+  });
+
+  test('отправляет email и password на POST /auth/login', async () => {
+    const response = {
+      accessToken: 'access-token',
+      user: { id: 1, name: 'Анна', email: 'anna@example.com', role: 'USER' },
+    };
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue(response),
+    });
+
+    const data = await loginUserApi({ email: 'anna@example.com', password: 'password123' });
+
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json;charset=utf-8',
+      },
+      body: JSON.stringify({ email: 'anna@example.com', password: 'password123' }),
+    });
+    expect(data).toEqual(response);
+  });
+
+  test('возвращает ошибку бэкенда при неуспешном ответе', async () => {
+    const error = { statusCode: 401, message: 'Неверный email или пароль' };
+    fetchMock.mockResolvedValue({
+      ok: false,
+      json: vi.fn().mockResolvedValue(error),
+    });
+
+    await expect(
+      loginUserApi({ email: 'anna@example.com', password: 'password123' }),
+    ).rejects.toEqual(error);
+  });
+});
