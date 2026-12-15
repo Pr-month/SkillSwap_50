@@ -2,8 +2,15 @@ import { useState, ReactNode, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from './AuthContext';
 import { AuthState, User } from '../lib/types';
+import { deleteCookie } from '@/shared/utils/cookies';
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
+export const AuthProvider = ({
+  children,
+  onLogout,
+}: {
+  children: ReactNode;
+  onLogout?: () => void;
+}) => {
   const [authState, setAuthState] = useState<AuthState>(() => {
     const savedAuth = localStorage.getItem('auth');
     const registrationData = localStorage.getItem('registrationData');
@@ -40,6 +47,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = () => {
+    deleteCookie('accessToken');
+    onLogout?.();
     localStorage.removeItem('auth');
     setAuthState({ isAuthenticated: false, user: null });
     navigate('/');
