@@ -10,6 +10,7 @@ import * as yup from 'yup';
 import styles from './ProfileForm.module.css';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { getErrorMessage } from '@/shared/utils/errorMessage';
 
 type GenderType = 'Мужской' | 'Женский';
 
@@ -246,7 +247,10 @@ export function ProfileForm() {
         );
         setErrors(newErrors);
       } else {
-        setErrors(prev => ({ ...prev, form: 'Ошибка при сохранении данных' }));
+        setErrors(prev => ({
+          ...prev,
+          form: getErrorMessage(err, 'Ошибка при сохранении данных'),
+        }));
         console.error('Profile update error:', err);
       }
     }
