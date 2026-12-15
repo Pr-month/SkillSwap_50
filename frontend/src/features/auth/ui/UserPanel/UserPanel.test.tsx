@@ -1,12 +1,17 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { AuthProvider } from '@/features/auth/context/AuthProvider';
 import { UserPanel } from './UserPanel';
+import { GuestPanel } from '../GuestPanel/GuestPanel';
 import { vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import authSlice, { initialState as authInitialState } from '@/services/slices/authSlice';
+import authSlice, {
+  initialState as authInitialState,
+  userSliceSelectors,
+} from '@/services/slices/authSlice';
+import { useSelector } from '@/services/store/store';
 import type { User } from '@/entities/user/model/types';
 
 vi.mock('../NotificationMenu/NotificationMenu', () => ({
@@ -15,6 +20,14 @@ vi.mock('../NotificationMenu/NotificationMenu', () => ({
   ),
 }));
 
+vi.mock('@/api/skillSwapApi', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/api/skillSwapApi')>();
+  return {
+    ...actual,
+    logoutUserApi: vi.fn(),
+  };
+});
+
 vi.unmock('@/shared/hooks/useClickOutside');
 
 const defaultUser = {
@@ -22,6 +35,11 @@ const defaultUser = {
   name: 'Иван Иванов',
   image: '',
 } as User;
+
+const AuthArea = () => {
+  const currentUser = useSelector(userSliceSelectors.selectUser);
+  return currentUser ? <UserPanel /> : <GuestPanel />;
+};
 
 const renderWithAuth = (user: User = defaultUser) => {
   const authState = {
@@ -42,7 +60,7 @@ const renderWithAuth = (user: User = defaultUser) => {
         <BrowserRouter>
           <AuthProvider>
             <div data-testid="app-container">
-              <UserPanel />
+              <AuthArea />
             </div>
           </AuthProvider>
         </BrowserRouter>
@@ -54,7 +72,9 @@ const renderWithAuth = (user: User = defaultUser) => {
 describe('UserPanel', () => {
   beforeEach(() => {
     localStorage.clear();
+    document.cookie = 'accessToken=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
     document.body.classList.remove('menu-open');
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
@@ -103,15 +123,26 @@ describe('UserPanel', () => {
 
   it('должен вызывать logout при клике на кнопку выхода', async () => {
     const user = userEvent.setup();
+    const { logoutUserApi } = await import('@/api/skillSwapApi');
+    (logoutUserApi as jest.Mock).mockResolvedValue(undefined);
+    localStorage.setItem('refreshToken', 'refresh-token');
+    localStorage.setItem('currentUser', JSON.stringify({ id: '1' }));
+    document.cookie = 'accessToken=access-token; path=/';
     const { store } = renderWithAuth();
 
     await user.click(screen.getByText('Иван Иванов'));
     await user.click(screen.getByText('Выйти из аккаунта'));
 
     await waitFor(() => {
+      expect(logoutUserApi).toHaveBeenCalledTimes(1);
       expect(localStorage.getItem('auth')).toBeNull();
     });
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+    expect(localStorage.getItem('currentUser')).toBeNull();
+    expect(document.cookie).not.toContain('accessToken=access-token');
     expect(store.getState().authUser.data).toBeNull();
+    expect(screen.getByText('Войти')).toBeInTheDocument();
+    expect(screen.getByText('Зарегистрироваться')).toBeInTheDocument();
   });
 
   it('должен добавлять класс menu-open на body при открытии меню', async () => {

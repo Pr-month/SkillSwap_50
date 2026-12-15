@@ -6,6 +6,7 @@ import styles from './UserPanel.module.css';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from '@/services/store/store';
 import { userSliceActions, userSliceSelectors } from '@/services/slices/authSlice';
+import { logoutUserApi } from '@/services/thunk/authUser';
 
 export const UserPanel = () => {
   const { logout } = useAuth();
@@ -24,10 +25,16 @@ export const UserPanel = () => {
     setIsNotificationsOpen(false);
   };
 
-  const handleLogout = () => {
-    dispatch(userSliceActions.clearUserData());
-    logout();
-    navigate('/');
+  const handleLogout = async () => {
+    try {
+      await dispatch(logoutUserApi()).unwrap();
+    } catch {
+      // Локальная сессия очищается в любом случае, чтобы вернуть гостевую шапку.
+    } finally {
+      dispatch(userSliceActions.clearUserData());
+      logout();
+      navigate('/');
+    }
   };
 
   useClickOutside(panelRef, closeAll);

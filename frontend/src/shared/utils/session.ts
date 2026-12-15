@@ -8,6 +8,7 @@ export const SESSION_EXPIRED_EVENT = 'skillswap:session-expired';
  */
 export const clearAuthSession = () => {
   localStorage.removeItem('refreshToken');
+  localStorage.removeItem('accessToken');
   localStorage.removeItem('auth');
   localStorage.removeItem('currentUser');
   localStorage.removeItem('registrationData');

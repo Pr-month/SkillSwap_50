@@ -2,13 +2,10 @@ import { vi } from 'vitest';
 import { fetchUser, loginUser, logoutUserApi } from '../authUser';
 import { AUTH_USER_SLICE } from '../../slices/slicesName';
 
-vi.mock('@/shared/mocks/authMock', () => ({
-  logoutApi: vi.fn(),
-}));
-
 vi.mock('@/api/skillSwapApi', () => ({
   loginUserApi: vi.fn(),
   getCurrentUserApi: vi.fn(),
+  logoutUserApi: vi.fn(),
 }));
 
 vi.mock('@/shared/utils/cookies', () => ({
@@ -125,25 +122,36 @@ describe('authUser thunks', () => {
   });
 
   describe('logoutUserApi', () => {
-    test('успешный логаут', async () => {
-      const { logoutApi } = await import('@/shared/mocks/authMock');
+    test('отправляет запрос выхода и очищает токены и данные пользователя', async () => {
+      const { logoutUserApi: logoutRequest } = await import('@/api/skillSwapApi');
       const { deleteCookie } = await import('@/shared/utils/cookies');
-      (logoutApi as jest.Mock).mockResolvedValue({ success: true });
+      localStorage.setItem('refreshToken', 'refresh-token');
+      localStorage.setItem('accessToken', 'access-token');
+      localStorage.setItem('auth', JSON.stringify({ isAuthenticated: true }));
+      localStorage.setItem('currentUser', JSON.stringify({ id: 1 }));
+      localStorage.setItem('registrationData', JSON.stringify({ email: 'test@example.com' }));
+      (logoutRequest as jest.Mock).mockResolvedValue(undefined);
 
       const dispatch = vi.fn();
       const thunk = logoutUserApi();
       const result = await thunk(dispatch, () => ({}), undefined);
 
       expect(result.type).toBe(`${AUTH_USER_SLICE}/logoutUserApi/fulfilled`);
-      expect(result.payload).toEqual({ success: true });
+      expect(logoutRequest).toHaveBeenCalledTimes(1);
       expect(deleteCookie as jest.Mock).toHaveBeenCalledWith('accessToken');
-      // Проверяем, что localStorage.removeItem был вызван
-      // Можно добавить spy, если нужно строгое покрытие
+      expect(localStorage.getItem('refreshToken')).toBeNull();
+      expect(localStorage.getItem('accessToken')).toBeNull();
+      expect(localStorage.getItem('auth')).toBeNull();
+      expect(localStorage.getItem('currentUser')).toBeNull();
+      expect(localStorage.getItem('registrationData')).toBeNull();
     });
 
-    test('ошибка логаута', async () => {
-      const { logoutApi } = await import('@/shared/mocks/authMock');
-      (logoutApi as jest.Mock).mockRejectedValue('error');
+    test('ошибка логаута: локальная сессия всё равно очищается', async () => {
+      const { logoutUserApi: logoutRequest } = await import('@/api/skillSwapApi');
+      const { deleteCookie } = await import('@/shared/utils/cookies');
+      localStorage.setItem('refreshToken', 'refresh-token');
+      localStorage.setItem('auth', JSON.stringify({ isAuthenticated: true }));
+      (logoutRequest as jest.Mock).mockRejectedValue('error');
 
       const dispatch = vi.fn();
       const thunk = logoutUserApi();
@@ -151,6 +159,9 @@ describe('authUser thunks', () => {
 
       expect(result.type).toBe(`${AUTH_USER_SLICE}/logoutUserApi/rejected`);
       expect(result.payload).toBe('error');
+      expect(deleteCookie as jest.Mock).toHaveBeenCalledWith('accessToken');
+      expect(localStorage.getItem('refreshToken')).toBeNull();
+      expect(localStorage.getItem('auth')).toBeNull();
     });
   });
 });

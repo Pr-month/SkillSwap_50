@@ -4,6 +4,7 @@ import {
   getSkillsApi,
   getUsersApi,
   loginUserApi,
+  logoutUserApi,
   updateProfileApi,
 } from '../skillSwapApi';
 import type { TUpdateProfileData } from '../skillSwapApi';
@@ -305,6 +306,20 @@ describe('skillSwapApi', () => {
       body: JSON.stringify({ email: 'anna@example.com', password: 'password123' }),
     });
     expect(data).toEqual(response);
+  });
+
+  test('отправляет POST /auth/logout с Bearer-токеном', async () => {
+    document.cookie = 'accessToken=logout-token; path=/';
+    fetchMock.mockResolvedValue(new Response(null, { status: 201 }));
+
+    await expect(logoutUserApi()).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/auth/logout`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer logout-token',
+      },
+    });
   });
 
   test('возвращает ошибку бэкенда при неуспешном ответе', async () => {

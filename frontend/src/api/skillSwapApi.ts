@@ -212,6 +212,14 @@ export const loginUserApi = async (data: LoginData) => {
   return checkResponse<TLoginResponse>(res);
 };
 
+export const logoutUserApi = async (): Promise<void> => {
+  const res = await fetch(`${API_BASE_URL}/auth/logout`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  return checkResponse<void>(res);
+};
+
 // Добавляем тип для обновления профиля
 export type TUpdateProfileData = {
   name: string;
