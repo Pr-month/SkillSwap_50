@@ -75,6 +75,42 @@ export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfi
   }).then(res => checkResponse<TUpdateProfileResponse>(res));
 };
 
+export type UpdatePasswordData = {
+  currentPassword: string;
+  newPassword: string;
+};
+
+export const updatePasswordApi = async (data: UpdatePasswordData): Promise<void> => {
+  const token = getCookie('accessToken');
+  const res = await fetch('/api/users/me/password', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      currentPassword: data.currentPassword,
+      newPassword: data.newPassword,
+    }),
+  });
+
+  if (res.ok) return;
+
+  let message = 'Не удалось изменить пароль';
+  try {
+    const body: { message?: string | string[] } = await res.json();
+    if (Array.isArray(body.message)) {
+      message = body.message.join('. ');
+    } else if (body.message) {
+      message = body.message;
+    }
+  } catch {
+    message = 'Не удалось изменить пароль';
+  }
+
+  throw new Error(message);
+};
+
 export type ServerResponse<T> = {
   success: boolean;
   data: T;
