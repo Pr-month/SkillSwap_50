@@ -5,7 +5,7 @@ import { updateStepTwoData } from '@/services/slices/registrationSlice';
 import { userSliceSelectors, userSliceActions } from '@/services/slices/authSlice';
 import { Button } from '@/shared/ui/button/button';
 import { russianCities } from '@/shared/lib/cities';
-import { updateProfileApi } from '@/api/skillSwapApi';
+import { updatePasswordApi, updateProfileApi } from '@/api/skillSwapApi';
 import * as yup from 'yup';
 import styles from './ProfileForm.module.css';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -152,14 +152,17 @@ export function ProfileForm() {
 
     try {
       setIsLoading(true);
-      // Здесь должна быть логика обновления пароля на бэкенде
+      await updatePasswordApi({
+        currentPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword,
+      });
       setIsChangingPassword(false);
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setPasswordErrors({ currentPassword: '', newPassword: '', confirmPassword: '', form: '' });
     } catch (err) {
       setPasswordErrors(prev => ({
         ...prev,
-        form: `Ошибка ${err} при изменении пароля. Проверьте текущий пароль.`,
+        form: err instanceof Error ? err.message : 'Не удалось изменить пароль',
       }));
     } finally {
       setIsLoading(false);
