@@ -18,6 +18,11 @@ export type TAuthResponse = TServerResponse<{
   user: User;
 }>;
 
+export type TLoginResponse = {
+  accessToken: string;
+  user: User;
+};
+
 export type TUserResponse = TServerResponse<{ user: User }>;
 
 export type TLoginData = {

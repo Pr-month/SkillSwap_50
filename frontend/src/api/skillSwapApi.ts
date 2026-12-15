@@ -1,15 +1,14 @@
 import { Skill } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
+import { TLoginResponse } from '@/shared/utils/api';
 import { getCookie, setCookie } from '@/shared/utils/cookies';
 import { notifySessionExpired } from '@/shared/utils/session';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';  
-const URL = API_BASE_URL ? `${API_BASE_URL}` : '';
+const API_BASE_URL = (import.meta.env.VITE_SKILLSWAP_API_URL || '/api').replace(/\/+$/, '');
 const REFRESH_TOKEN_KEY = 'refreshToken';
 const ACCESS_TOKEN_COOKIE = 'accessToken';
 // Vite-прокси убирает префикс /api, поэтому бэкенд получает POST /auth/refresh.
-const REFRESH_URL = '/api/auth/refresh';
-
+const REFRESH_URL = `${API_BASE_URL}/auth/refresh`;
 
 /**
  * Читает тело ответа и возвращает его как есть, без обёрток success/data.
@@ -55,7 +54,6 @@ export const getAuthHeaders = (): Record<string, string> => {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
 };
 
-type AuthResponse = { accessToken: string; refreshToken: string };
 type Tokens = { accessToken: string; refreshToken: string };
 
 let refreshRequest: Promise<Tokens> | null = null;
@@ -177,11 +175,11 @@ export type TSkillsResponse = {
 };
 
 export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
-  return requestWithAuth<TSkillsResponse | Skill[]>(`/api/skills`);
+  return requestWithAuth<TSkillsResponse | Skill[]>(`${API_BASE_URL}/skills`);
 };
 
 export const getUsersApi = async () => {
-  return requestWithAuth<User[]>(`/api/users/all`);
+  return requestWithAuth<User[]>(`${API_BASE_URL}/users/all`);
 };
 
 export type LoginData = {
@@ -190,14 +188,14 @@ export type LoginData = {
 };
 
 export const loginUserApi = async (data: LoginData) => {
-  const res = await fetch(`/api/login`, {
+  const res = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
     },
     body: JSON.stringify(data),
   });
-  return checkResponse<AuthResponse>(res);
+  return checkResponse<TLoginResponse>(res);
 };
 
 // Добавляем тип для обновления профиля
@@ -216,7 +214,7 @@ export type TUpdateProfileResponse = {
 
 // Добавляем метод для обновления профиля
 export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfileResponse> => {
-  return requestWithAuth<TUpdateProfileResponse>(`${URL}/api/profile`, {
+  return requestWithAuth<TUpdateProfileResponse>(`${API_BASE_URL}/profile`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
