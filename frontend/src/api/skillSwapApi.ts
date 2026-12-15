@@ -1,9 +1,14 @@
 import { Skill } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
-import { getCookie } from '@/shared/utils/cookies';
+import { getCookie, setCookie } from '@/shared/utils/cookies';
+import { notifySessionExpired } from '@/shared/utils/session';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';  
 const URL = API_BASE_URL ? `${API_BASE_URL}` : '';
+const REFRESH_TOKEN_KEY = 'refreshToken';
+const ACCESS_TOKEN_COOKIE = 'accessToken';
+// Vite-прокси убирает префикс /api, поэтому бэкенд получает POST /auth/refresh.
+const REFRESH_URL = '/api/auth/refresh';
 
 
 /**
@@ -45,12 +50,124 @@ const checkResponse = async <T>(res: Response): Promise<T> => {
  * чтобы публичные запросы (например, каталог) открывались без токена.
  */
 export const getAuthHeaders = (): Record<string, string> => {
-  const accessToken = getCookie('accessToken');
+  const accessToken = getCookie(ACCESS_TOKEN_COOKIE);
 
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
 };
 
 type AuthResponse = { accessToken: string; refreshToken: string };
+type Tokens = { accessToken: string; refreshToken: string };
+
+let refreshRequest: Promise<Tokens> | null = null;
+
+const isTokens = (data: unknown): data is Tokens => {
+  if (!data || typeof data !== 'object') return false;
+
+  const { accessToken, refreshToken } = data as Partial<Tokens>;
+  return Boolean(accessToken && refreshToken);
+};
+
+const saveTokens = (tokens: Tokens) => {
+  setCookie(ACCESS_TOKEN_COOKIE, tokens.accessToken);
+  localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+};
+
+/**
+ * Обновляет пару токенов через POST /auth/refresh.
+ * Параллельные 401 используют один общий запрос, чтобы не отправлять
+ * один и тот же refreshToken несколько раз.
+ */
+export const refreshAccessToken = (): Promise<Tokens> => {
+  if (refreshRequest) return refreshRequest;
+
+  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+  if (!refreshToken) {
+    return Promise.reject(new Error('Refresh token отсутствует'));
+  }
+
+  refreshRequest = fetch(REFRESH_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8',
+    },
+    body: JSON.stringify({ refreshToken }),
+  })
+    .then(res => checkResponse<Tokens>(res))
+    .then(tokens => {
+      if (!isTokens(tokens)) {
+        throw new Error('Некорректный ответ при обновлении токенов');
+      }
+
+      saveTokens(tokens);
+      return tokens;
+    })
+    .finally(() => {
+      refreshRequest = null;
+    });
+
+  return refreshRequest;
+};
+
+const withAuthHeaders = (headers?: HeadersInit): Record<string, string> => {
+  const result: Record<string, string> = {};
+
+  if (headers instanceof Headers) {
+    headers.forEach((value, key) => {
+      result[key] = value;
+    });
+  } else if (Array.isArray(headers)) {
+    headers.forEach(([key, value]) => {
+      result[key] = value;
+    });
+  } else if (headers) {
+    Object.assign(result, headers);
+  }
+
+  Object.keys(result).forEach(key => {
+    if (key.toLowerCase() === 'authorization') {
+      delete result[key];
+    }
+  });
+
+  return { ...result, ...getAuthHeaders() };
+};
+
+/**
+ * Выполняет запрос с accessToken. При 401 и наличии refreshToken
+ * один раз обновляет пару токенов и повторяет запрос.
+ * Если обновить токены не удалось, предлагает войти заново.
+ */
+const requestWithAuth = async <T>(url: string, options: RequestInit = {}): Promise<T> => {
+  const performRequest = () =>
+    fetch(url, {
+      ...options,
+      headers: withAuthHeaders(options.headers),
+    });
+
+  const response = await performRequest();
+  if (response.status !== 401) {
+    return checkResponse<T>(response);
+  }
+
+  if (!localStorage.getItem(REFRESH_TOKEN_KEY)) {
+    notifySessionExpired();
+    return checkResponse<T>(response);
+  }
+
+  try {
+    await refreshAccessToken();
+  } catch {
+    notifySessionExpired();
+    return checkResponse<T>(response);
+  }
+
+  const retryResponse = await performRequest();
+  if (retryResponse.status === 401) {
+    notifySessionExpired();
+  }
+
+  return checkResponse<T>(retryResponse);
+};
 
 export type TSkillsResponse = {
   skills: Skill[];
@@ -60,17 +177,11 @@ export type TSkillsResponse = {
 };
 
 export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
-  const res = await fetch(`/api/skills`, {
-    headers: getAuthHeaders(),
-  });
-  return checkResponse<TSkillsResponse | Skill[]>(res);
+  return requestWithAuth<TSkillsResponse | Skill[]>(`/api/skills`);
 };
 
 export const getUsersApi = async () => {
-  const res = await fetch(`/api/users/all`, {
-    headers: getAuthHeaders(),
-  });
-  return checkResponse<User[]>(res);
+  return requestWithAuth<User[]>(`/api/users/all`);
 };
 
 export type LoginData = {
@@ -105,12 +216,11 @@ export type TUpdateProfileResponse = {
 
 // Добавляем метод для обновления профиля
 export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfileResponse> => {
-  return fetch(`${URL}/api/profile`, {
+  return requestWithAuth<TUpdateProfileResponse>(`${URL}/api/profile`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
-      ...getAuthHeaders(),
     },
     body: JSON.stringify(data),
-  }).then(res => checkResponse<TUpdateProfileResponse>(res));
+  });
 };

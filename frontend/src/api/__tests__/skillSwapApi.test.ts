@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { getSkillsApi, loginUserApi, updateProfileApi } from '../skillSwapApi';
+import { getSkillsApi, getUsersApi, loginUserApi, updateProfileApi } from '../skillSwapApi';
 import type { TUpdateProfileData } from '../skillSwapApi';
+import { SESSION_EXPIRED_EVENT } from '@/shared/utils/session';
 
 const profileData: TUpdateProfileData = {
   name: 'Анна',
@@ -15,12 +16,14 @@ describe('skillSwapApi', () => {
 
   beforeEach(() => {
     document.cookie = 'accessToken=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    localStorage.clear();
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
   });
 
   afterEach(() => {
     document.cookie = 'accessToken=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    localStorage.clear();
     vi.unstubAllGlobals();
   });
 
@@ -113,5 +116,142 @@ describe('skillSwapApi', () => {
 
     const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(options.headers).not.toHaveProperty('Authorization');
+  });
+
+  test('при 401 обновляет пару токенов через POST /auth/refresh и повторяет запрос', async () => {
+    const users = [{ _id: '1', name: 'Анна', email: 'anna@example.com' }];
+    localStorage.setItem('refreshToken', 'old-refresh');
+    document.cookie = 'accessToken=old-access; path=/';
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ statusCode: 401, message: 'Unauthorized' }), {
+          status: 401,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify(users), { status: 200 }));
+
+    await expect(getUsersApi()).resolves.toEqual(users);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/users/all');
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      headers: { Authorization: 'Bearer old-access' },
+    });
+    expect(fetchMock.mock.calls[1]).toEqual([
+      '/api/auth/refresh',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json;charset=utf-8',
+        },
+        body: JSON.stringify({ refreshToken: 'old-refresh' }),
+      },
+    ]);
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({
+      headers: { Authorization: 'Bearer new-access' },
+    });
+    expect(localStorage.getItem('refreshToken')).toBe('new-refresh');
+    expect(document.cookie).toContain('accessToken=new-access');
+  });
+
+  test('не повторяет запрос без refreshToken и предлагает войти заново', async () => {
+    const error = { statusCode: 401, message: 'Unauthorized' };
+    const onSessionExpired = vi.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    document.cookie = 'accessToken=old-access; path=/';
+    localStorage.setItem('auth', JSON.stringify({ isAuthenticated: true, user: null }));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }));
+
+    await expect(getUsersApi()).rejects.toEqual(error);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+    expect(localStorage.getItem('auth')).toBeNull();
+    expect(document.cookie).not.toContain('accessToken=old-access');
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  });
+
+  test('очищает сессию, если обновить токены не удалось', async () => {
+    const error = { statusCode: 401, message: 'jwt expired' };
+    localStorage.setItem('refreshToken', 'expired-refresh');
+    document.cookie = 'accessToken=old-access; path=/';
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ statusCode: 401, message: 'Доступ запрещен' }), {
+          status: 401,
+        }),
+      );
+
+    await expect(getUsersApi()).rejects.toEqual(error);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+    expect(document.cookie).not.toContain('accessToken=old-access');
+  });
+
+  test('повторяет запрос только один раз', async () => {
+    const error = { statusCode: 401, message: 'Unauthorized' };
+    localStorage.setItem('refreshToken', 'old-refresh');
+    document.cookie = 'accessToken=old-access; path=/';
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }));
+
+    await expect(getUsersApi()).rejects.toEqual(error);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+  });
+
+  test('использует один запрос обновления для параллельных 401', async () => {
+    const users = [{ _id: '1', name: 'Анна', email: 'anna@example.com' }];
+    localStorage.setItem('refreshToken', 'old-refresh');
+    document.cookie = 'accessToken=old-access; path=/';
+
+    let resolveRefresh: (response: Response) => void = () => undefined;
+    const refreshResponse = new Promise<Response>(resolve => {
+      resolveRefresh = resolve;
+    });
+    let usersRequests = 0;
+    fetchMock.mockImplementation((url: string) => {
+      if (url === '/api/auth/refresh') return refreshResponse;
+      usersRequests += 1;
+      if (usersRequests <= 2) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ statusCode: 401, message: 'Unauthorized' }), {
+            status: 401,
+          }),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify(users), { status: 200 }));
+    });
+
+    const firstRequest = getUsersApi();
+    const secondRequest = getUsersApi();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    resolveRefresh(
+      new Response(JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }), {
+        status: 200,
+      }),
+    );
+
+    await expect(Promise.all([firstRequest, secondRequest])).resolves.toEqual([users, users]);
+    expect(
+      fetchMock.mock.calls.filter(([url]) => url === '/api/auth/refresh'),
+    ).toHaveLength(1);
   });
 });
