@@ -14,11 +14,13 @@ describe('skillSwapApi', () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
+    document.cookie = 'accessToken=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
   });
 
   afterEach(() => {
+    document.cookie = 'accessToken=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
     vi.unstubAllGlobals();
   });
 
@@ -65,5 +67,51 @@ describe('skillSwapApi', () => {
     await expect(loginUserApi({ email: 'anna@example.com', password: 'password123' })).resolves.toEqual(
       body,
     );
+  });
+
+  test('передаёт accessToken в Authorization с префиксом Bearer при обновлении профиля', async () => {
+    document.cookie = 'accessToken=profile-token; path=/';
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ user: {} }), { status: 200 }));
+
+    await updateProfileApi(profileData);
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer profile-token',
+    });
+  });
+
+  test('передаёт Bearer-токен в запросе каталога', async () => {
+    document.cookie = 'accessToken=catalog-token; path=/';
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [], total: 0, offset: 0, limit: 10 }), {
+        status: 200,
+      }),
+    );
+
+    await getSkillsApi();
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer catalog-token',
+    });
+  });
+
+  test('открывает каталог без токена: запрос уходит без Authorization', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [], total: 0, offset: 0, limit: 10 }), {
+        status: 200,
+      }),
+    );
+
+    await expect(getSkillsApi()).resolves.toEqual({
+      skills: [],
+      total: 0,
+      offset: 0,
+      limit: 10,
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).not.toHaveProperty('Authorization');
   });
 });

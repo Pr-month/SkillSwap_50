@@ -39,6 +39,17 @@ const checkResponse = async <T>(res: Response): Promise<T> => {
   return body as T;
 };
 
+/**
+ * Заголовок Authorization с Bearer-токеном для запросов,
+ * которым нужна авторизация. Для гостя возвращает пустой объект,
+ * чтобы публичные запросы (например, каталог) открывались без токена.
+ */
+export const getAuthHeaders = (): Record<string, string> => {
+  const accessToken = getCookie('accessToken');
+
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+};
+
 type AuthResponse = { accessToken: string; refreshToken: string };
 
 export type TSkillsResponse = {
@@ -49,12 +60,16 @@ export type TSkillsResponse = {
 };
 
 export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
-  const res = await fetch(`/api/skills`);
+  const res = await fetch(`/api/skills`, {
+    headers: getAuthHeaders(),
+  });
   return checkResponse<TSkillsResponse | Skill[]>(res);
 };
 
 export const getUsersApi = async () => {
-  const res = await fetch(`/api/users/all`);
+  const res = await fetch(`/api/users/all`, {
+    headers: getAuthHeaders(),
+  });
   return checkResponse<User[]>(res);
 };
 
@@ -94,7 +109,7 @@ export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfi
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
-      authorization: getCookie('accessToken') || '',
+      ...getAuthHeaders(),
     },
     body: JSON.stringify(data),
   }).then(res => checkResponse<TUpdateProfileResponse>(res));
