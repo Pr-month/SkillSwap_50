@@ -4,13 +4,18 @@ import { useState, useRef, useEffect } from 'react';
 import { NotificationMenu } from '../NotificationMenu/NotificationMenu';
 import styles from './UserPanel.module.css';
 import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from '@/services/store/store';
+import { userSliceActions, userSliceSelectors } from '@/services/slices/authSlice';
 
 export const UserPanel = () => {
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
+  const dispatch = useDispatch();
+  const user = useSelector(userSliceSelectors.selectUser);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const avatar = typeof user?.image === 'string' ? user.image : '';
 
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
   const toggleNotifications = () => setIsNotificationsOpen(!isNotificationsOpen);
@@ -20,6 +25,7 @@ export const UserPanel = () => {
   };
 
   const handleLogout = () => {
+    dispatch(userSliceActions.clearUserData());
     logout();
     navigate('/');
   };
@@ -51,9 +57,9 @@ export const UserPanel = () => {
         <div className={styles.userInfo} onClick={toggleMenu}>
           <span className={styles.userName}>{user?.name}</span>
           <div className={styles.avatar}>
-            {user?.avatar ? (
+            {avatar ? (
               <img
-                src={user.avatar}
+                src={avatar}
                 alt="User avatar"
                 className={styles.avatarImage}
                 onError={e => {

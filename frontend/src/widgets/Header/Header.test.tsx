@@ -7,6 +7,8 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { catalogReducer } from '@/services/slices/catalogSlice';
 import { skillsReducer } from '@/services/slices/skillsSlice';
+import authSlice, { initialState as authInitialState } from '@/services/slices/authSlice';
+import type { User } from '@/entities/user/model/types';
 
 const mockUserPanel = vi.hoisted(() =>
   vi.fn(() => <div data-testid="user-panel-mock">UserPanel Mock</div>),
@@ -32,20 +34,23 @@ beforeAll(() => {
   }));
 });
 
-const mockStore = configureStore({
-  reducer: {
-    catalog: catalogReducer,
-    skills: skillsReducer,
-  },
-  preloadedState: {
-    catalog: { users: [], loading: false, error: null, searchQuery: '' },
-    skills: { skills: [], loading: false, error: undefined },
-  },
-});
+const createMockStore = (user: User | null = null) =>
+  configureStore({
+    reducer: {
+      catalog: catalogReducer,
+      skills: skillsReducer,
+      authUser: authSlice.reducer,
+    },
+    preloadedState: {
+      catalog: { users: [], loading: false, error: null, searchQuery: '' },
+      skills: { skills: [], loading: false, error: undefined },
+      authUser: { ...authInitialState, data: user },
+    },
+  });
 
-const renderHeader = () => {
+const renderHeader = (user: User | null = null) => {
   return render(
-    <Provider store={mockStore}>
+    <Provider store={createMockStore(user)}>
       <BrowserRouter>
         <AuthProvider>
           <Header />
@@ -91,5 +96,10 @@ describe('Header Component', () => {
   it('shows auth buttons when not authenticated', () => {
     renderHeader();
     expect(screen.getByTestId('guest-panel-mock')).toBeInTheDocument();
+  });
+
+  it('shows user panel when current user is restored', () => {
+    renderHeader({ _id: '1', name: 'Анна', image: '/uploads/avatar.jpg' } as User);
+    expect(screen.getByTestId('user-panel-mock')).toBeInTheDocument();
   });
 });
