@@ -3,7 +3,6 @@ import {
   TAuthResponse,
   TLoginData,
   TRefreshResponse,
-  TServerResponse,
   TUserResponse,
 } from '../utils/api';
 import { User } from '@/entities/user/model/types';
@@ -112,18 +111,6 @@ export const getUserApi = (): Promise<TUserResponse> => {
       } else {
         reject({ message: 'Не авторизован' });
       }
-    }, MOCK_DELAY);
-  });
-};
-
-export const logoutApi = (): Promise<TServerResponse<object>> => {
-  return new Promise(resolve => {
-    setTimeout(() => {
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('currentUser');
-      document.cookie = 'accessToken=; max-age=0; path=/';
-
-      resolve({ success: true });
     }, MOCK_DELAY);
   });
 };
