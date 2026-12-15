@@ -1,35 +1,61 @@
 import { Skill } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
-import { TServerResponse } from '@/shared/utils/api';
 import { getCookie } from '@/shared/utils/cookies';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';  
 const URL = API_BASE_URL ? `${API_BASE_URL}` : '';
 
 
-const checkResponse = <T>(res: Response): Promise<T> =>
-  res.ok ? res.json() : res.json().then(err => Promise.reject(err));
+/**
+ * Читает тело ответа и возвращает его как есть, без обёрток success/data.
+ * Пустое тело не парсим через json(), чтобы не получить ошибку.
+ */
+const readResponseBody = async <T>(res: Response): Promise<T | undefined> => {
+  if (res.status === 204 || res.status === 205) {
+    return undefined;
+  }
 
-const assertSuccess = <T>(response: { success: boolean; data: T }, errorText: string) => {
-  if (!response.success) throw new Error(errorText);
-  return response.data;
+  if (typeof res.text === 'function') {
+    const text = await res.text();
+    if (typeof text === 'string') {
+      return text.trim() ? (JSON.parse(text) as T) : undefined;
+    }
+  }
+
+  if (typeof res.json === 'function') {
+    return (await res.json()) as T;
+  }
+
+  return undefined;
 };
 
-type SkillResponse = ServerResponse<Skill[]>;
+const checkResponse = async <T>(res: Response): Promise<T> => {
+  const body = await readResponseBody<T>(res);
 
-type UsersResponse = ServerResponse<User[]>;
-type AuthResponse = ServerResponse<{ accessToken: string; refreshToken: string }>;
+  if (!res.ok) {
+    return Promise.reject(body ?? new Error(`Ошибка запроса: ${res.status}`));
+  }
 
-export const getSkillsApi = async () => {
+  return body as T;
+};
+
+type AuthResponse = { accessToken: string; refreshToken: string };
+
+export type TSkillsResponse = {
+  skills: Skill[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
   const res = await fetch(`/api/skills`);
-  const checkedRes = await checkResponse<SkillResponse>(res);
-  return assertSuccess(checkedRes, 'Не удалось получить навыки');
+  return checkResponse<TSkillsResponse | Skill[]>(res);
 };
 
 export const getUsersApi = async () => {
   const res = await fetch(`/api/users/all`);
-  const checkedRes = await checkResponse<UsersResponse>(res);
-  return assertSuccess(checkedRes, 'Не удалось получить данные о пользователях');
+  return checkResponse<User[]>(res);
 };
 
 export type LoginData = {
@@ -45,8 +71,7 @@ export const loginUserApi = async (data: LoginData) => {
     },
     body: JSON.stringify(data),
   });
-  const checkedRes = await checkResponse<AuthResponse>(res);
-  return assertSuccess(checkedRes, 'Не удалось залогиниться');
+  return checkResponse<AuthResponse>(res);
 };
 
 // Добавляем тип для обновления профиля
@@ -59,9 +84,9 @@ export type TUpdateProfileData = {
   avatar?: string;
 };
 
-export type TUpdateProfileResponse = TServerResponse<{
+export type TUpdateProfileResponse = {
   user: User;
-}>;
+};
 
 // Добавляем метод для обновления профиля
 export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfileResponse> => {
@@ -73,9 +98,4 @@ export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfi
     },
     body: JSON.stringify(data),
   }).then(res => checkResponse<TUpdateProfileResponse>(res));
-};
-
-export type ServerResponse<T> = {
-  success: boolean;
-  data: T;
 };

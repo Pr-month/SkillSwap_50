@@ -218,17 +218,13 @@ export function ProfileForm() {
 
       login(updatedUser);
 
-      const response = await updateProfileApi({
+      await updateProfileApi({
         name: formData.name,
         birthdate: new Date(formData.birthDate).toISOString(),
         gender,
         city: formData.city,
         description: formData.about,
       });
-
-      if (!response.success) {
-        throw new Error('Ошибка при обновлении профиля');
-      }
 
       setIsLoading(false);
       navigate('/profile/details');
