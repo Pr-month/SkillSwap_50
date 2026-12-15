@@ -75,6 +75,22 @@ export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfi
   }).then(res => checkResponse<TUpdateProfileResponse>(res));
 };
 
+const authHeaders = (token: string | undefined, json = false): HeadersInit => ({
+  ...(json ? { 'Content-Type': 'application/json' } : {}),
+  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+});
+
+const readErrorMessage = async (res: Response, fallback: string) => {
+  try {
+    const body: { message?: string | string[] } = await res.json();
+    if (Array.isArray(body.message)) return body.message.join('. ');
+    if (body.message) return body.message;
+  } catch {
+    return fallback;
+  }
+  return fallback;
+};
+
 export type UpdatePasswordData = {
   currentPassword: string;
   newPassword: string;
@@ -84,10 +100,7 @@ export const updatePasswordApi = async (data: UpdatePasswordData): Promise<void>
   const token = getCookie('accessToken');
   const res = await fetch('/api/users/me/password', {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: authHeaders(token, true),
     body: JSON.stringify({
       currentPassword: data.currentPassword,
       newPassword: data.newPassword,
@@ -95,20 +108,37 @@ export const updatePasswordApi = async (data: UpdatePasswordData): Promise<void>
   });
 
   if (res.ok) return;
+  throw new Error(await readErrorMessage(res, 'Не удалось изменить пароль'));
+};
 
-  let message = 'Не удалось изменить пароль';
-  try {
-    const body: { message?: string | string[] } = await res.json();
-    if (Array.isArray(body.message)) {
-      message = body.message.join('. ');
-    } else if (body.message) {
-      message = body.message;
-    }
-  } catch {
-    message = 'Не удалось изменить пароль';
+export const uploadFileApi = async (file: File): Promise<{ url: string }> => {
+  const token = getCookie('accessToken');
+  const body = new FormData();
+  body.append('file', file);
+
+  const res = await fetch('/api/files/upload', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body,
+  });
+
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, 'Не удалось загрузить изображение'));
   }
 
-  throw new Error(message);
+  return res.json() as Promise<{ url: string }>;
+};
+
+export const updateAvatarApi = async (avatar: string): Promise<void> => {
+  const token = getCookie('accessToken');
+  const res = await fetch('/api/users/me', {
+    method: 'PATCH',
+    headers: authHeaders(token, true),
+    body: JSON.stringify({ avatar }),
+  });
+
+  if (res.ok) return;
+  throw new Error(await readErrorMessage(res, 'Не удалось обновить аватар'));
 };
 
 export type ServerResponse<T> = {

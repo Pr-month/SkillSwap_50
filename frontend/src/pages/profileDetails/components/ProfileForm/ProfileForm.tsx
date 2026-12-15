@@ -69,7 +69,7 @@ const passwordSchema = yup
   );
 
 export function ProfileForm() {
-  const { login } = useAuth();
+  const { login, user: authUser } = useAuth();
   const navigate = useNavigate();
   const dateInputRef = useRef<HTMLInputElement>(null);
   const dispatch = useDispatch();
@@ -177,6 +177,9 @@ export function ProfileForm() {
 
       const gender: GenderType = formData.gender === 'male' ? 'Мужской' : 'Женский';
 
+      const storedRegistration = JSON.parse(localStorage.getItem('registrationData') || '{}');
+      const avatar = storedRegistration?.avatar || authUser?.avatar || formData.avatar;
+
       const updatedUser = {
         id: user?._id || registrationData?.userId,
         name: formData.name,
@@ -185,10 +188,10 @@ export function ProfileForm() {
         gender: formData.gender,
         city: formData.city,
         description: formData.about,
-        image: formData.avatar,
+        avatar,
+        image: avatar,
       };
 
-      // Обновляем данные в localStorage
       const updatedRegistrationData = {
         ...registrationData,
         name: formData.name,
@@ -196,7 +199,7 @@ export function ProfileForm() {
         gender,
         city: formData.city,
         description: formData.about,
-        avatar: formData.avatar,
+        avatar,
       };
       localStorage.setItem('registrationData', JSON.stringify(updatedRegistrationData));
 
@@ -261,8 +264,7 @@ export function ProfileForm() {
       formatDateForInput(registrationData?.birthdate || user?.birthdayDate) ||
     formData.gender !== (registrationData?.gender === 'Мужской' ? 'male' : 'female') ||
     formData.city !== (registrationData?.city || user?.city) ||
-    formData.about !== (registrationData?.description || user?.description) ||
-    formData.avatar !== (registrationData?.avatar || user?.image);
+    formData.about !== (registrationData?.description || user?.description);
 
   return (
     <div className={styles.profileForm}>
