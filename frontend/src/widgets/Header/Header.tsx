@@ -7,6 +7,7 @@ import styles from './Header.module.css';
 import { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from '@/services/store/store';
 import { setSearchQuery } from '@/services/slices/catalogSlice';
+import { userSliceSelectors } from '@/services/slices/authSlice';
 import { SkillsDropdown } from '@/widgets/skillsDropdown/skillsDropdown';
 import { getSkills } from '@/services/slices/skillsSlice';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -15,6 +16,7 @@ export const Header = () => {
   const [currentTheme, setCurrentTheme] = useState<'light' | 'dark'>('light');
   const dispatch = useDispatch();
   const { isAuthenticated } = useAuth();
+  const sessionUser = useSelector(userSliceSelectors.selectUser);
   const [isSkillsDropdownOpen, setIsSkillsDropdownOpen] = useState(false);
   const skillsButtonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -111,7 +113,7 @@ export const Header = () => {
               }`}
             />
           </button>
-          {isAuthenticated ? <UserPanel /> : <GuestPanel />}
+          {(isAuthenticated || sessionUser) ? <UserPanel /> : <GuestPanel />}
         </div>
       </div>
     </header>
