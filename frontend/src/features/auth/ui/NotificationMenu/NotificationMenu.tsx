@@ -1,5 +1,6 @@
 import {
   selectFromUserExchangeRequest,
+  selectRejectedOutgoing,
   selectToUserExchangeRequest,
 } from '@/services/selectors/exchangeSelectors';
 import styles from './NotificationMenu.module.css';
@@ -29,6 +30,7 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
   // Получаем данные из Redux
   const incoming = useSelector(selectToUserExchangeRequest);
   const outgoing = useSelector(selectFromUserExchangeRequest);
+  const rejectedOutgoing = useSelector(selectRejectedOutgoing);
 
   if (!isOpen) return null;
   //{
@@ -117,6 +119,16 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
             : `${req.toUserName} отклонил(а) ваш обмен`,
         isNew: !req.isRead,
       })),
+
+    ...rejectedOutgoing.map(req => ({
+      id: `rejected-${req.id}`,
+      userName: req.toUserName || 'Пользователь',
+      type: 'outgoing' as const,
+      status: 'rejected' as const,
+      date: formatDate(req.createdAt),
+      message: req.message || 'Ваша заявка отклонена',
+      isNew: !req.isRead,
+    })),
   ];
 
   // Обработчики
@@ -135,9 +147,8 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
   const getStatusText = (status: string, type: string) => {
     if (type === 'incoming') {
       return status === 'accepted' ? 'принял обмен' : 'предлагает вам обмен';
-    } else {
-      return status === 'accepted' ? 'вы приняли обмен' : 'вы отклонили обмен';
     }
+    return status === 'rejected' ? 'отклонил ваш обмен' : 'принял ваш обмен';
   };
 
   return (

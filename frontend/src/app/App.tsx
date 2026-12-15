@@ -10,6 +10,7 @@ import { CatalogPage } from '@/pages/catalogPage/catalogPage';
 import { fetchUser } from '@/services/thunk/authUser';
 import { AboutPage } from '@/pages/AboutPage/AboutPage';
 import { fetchExchanges } from '@/services/slices/exchangeSlice';
+import { useRejectedRequestNotifications } from '@/shared/hooks/useRejectedRequestNotifications';
 import { getSkills } from '@/services/slices/skillsSlice';
 import Loader from '@/shared/ui/Loader/loader';
 const ProfileDetailsPage = lazy(
@@ -33,6 +34,7 @@ function App() {
   const location = useLocation();
   const backgroundLocation = location.state && location.state.background;
   const dispatch = useDispatch();
+  useRejectedRequestNotifications();
 
   useEffect(() => {
     dispatch(initializeLikes());
