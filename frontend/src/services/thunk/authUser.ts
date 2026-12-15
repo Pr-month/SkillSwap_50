@@ -1,7 +1,8 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { AUTH_USER_SLICE } from '../slices/slicesName';
-import { TAuthResponse, TLoginData, TUserResponse } from '@/shared/utils/api';
-import { getUserApi, loginUserApi, logoutApi } from '@/shared/mocks/authMock';
+import { TLoginData, TLoginResponse, TUserResponse } from '@/shared/utils/api';
+import { getUserApi, logoutApi } from '@/shared/mocks/authMock';
+import { loginUserApi } from '@/api/skillSwapApi';
 import { deleteCookie, setCookie } from '@/shared/utils/cookies';
 
 export const fetchUser = createAsyncThunk<TUserResponse, void>(
@@ -16,13 +17,13 @@ export const fetchUser = createAsyncThunk<TUserResponse, void>(
   },
 );
 
-export const loginUser = createAsyncThunk<TAuthResponse, TLoginData>(
+export const loginUser = createAsyncThunk<TLoginResponse, TLoginData>(
   `${AUTH_USER_SLICE}/loginUser`,
   async (dataUser, { rejectWithValue }) => {
     try {
       const data = await loginUserApi(dataUser);
       setCookie('accessToken', data.accessToken);
-      localStorage.setItem('refreshToken', data.refreshToken);
+      localStorage.removeItem('refreshToken');
       return data;
     } catch (error) {
       return rejectWithValue(error);
