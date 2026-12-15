@@ -5,7 +5,7 @@ import { updateStepTwoData } from '@/services/slices/registrationSlice';
 import { userSliceSelectors, userSliceActions } from '@/services/slices/authSlice';
 import { Button } from '@/shared/ui/button/button';
 import { russianCities } from '@/shared/lib/cities';
-import { updateProfileApi } from '@/api/skillSwapApi';
+import { updatePasswordApi, updateProfileApi } from '@/api/skillSwapApi';
 import * as yup from 'yup';
 import styles from './ProfileForm.module.css';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -69,7 +69,7 @@ const passwordSchema = yup
   );
 
 export function ProfileForm() {
-  const { login } = useAuth();
+  const { login, user: authUser } = useAuth();
   const navigate = useNavigate();
   const dateInputRef = useRef<HTMLInputElement>(null);
   const dispatch = useDispatch();
@@ -152,14 +152,17 @@ export function ProfileForm() {
 
     try {
       setIsLoading(true);
-      // Здесь должна быть логика обновления пароля на бэкенде
+      await updatePasswordApi({
+        currentPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword,
+      });
       setIsChangingPassword(false);
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setPasswordErrors({ currentPassword: '', newPassword: '', confirmPassword: '', form: '' });
     } catch (err) {
       setPasswordErrors(prev => ({
         ...prev,
-        form: `Ошибка ${err} при изменении пароля. Проверьте текущий пароль.`,
+        form: err instanceof Error ? err.message : 'Не удалось изменить пароль',
       }));
     } finally {
       setIsLoading(false);
@@ -174,6 +177,9 @@ export function ProfileForm() {
 
       const gender: GenderType = formData.gender === 'male' ? 'Мужской' : 'Женский';
 
+      const storedRegistration = JSON.parse(localStorage.getItem('registrationData') || '{}');
+      const avatar = storedRegistration?.avatar || authUser?.avatar || formData.avatar;
+
       const updatedUser = {
         id: user?._id || registrationData?.userId,
         name: formData.name,
@@ -182,10 +188,10 @@ export function ProfileForm() {
         gender: formData.gender,
         city: formData.city,
         description: formData.about,
-        image: formData.avatar,
+        avatar,
+        image: avatar,
       };
 
-      // Обновляем данные в localStorage
       const updatedRegistrationData = {
         ...registrationData,
         name: formData.name,
@@ -193,7 +199,7 @@ export function ProfileForm() {
         gender,
         city: formData.city,
         description: formData.about,
-        avatar: formData.avatar,
+        avatar,
       };
       localStorage.setItem('registrationData', JSON.stringify(updatedRegistrationData));
 
@@ -258,8 +264,7 @@ export function ProfileForm() {
       formatDateForInput(registrationData?.birthdate || user?.birthdayDate) ||
     formData.gender !== (registrationData?.gender === 'Мужской' ? 'male' : 'female') ||
     formData.city !== (registrationData?.city || user?.city) ||
-    formData.about !== (registrationData?.description || user?.description) ||
-    formData.avatar !== (registrationData?.avatar || user?.image);
+    formData.about !== (registrationData?.description || user?.description);
 
   return (
     <div className={styles.profileForm}>

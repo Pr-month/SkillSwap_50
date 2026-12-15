@@ -1,22 +1,32 @@
 import { useRef, ChangeEvent, useState } from 'react';
 import { useSelector, useDispatch } from '@/services/store/store';
 import { userSliceSelectors, userSliceActions } from '@/services/slices/authSlice';
+import { updateAvatarApi, uploadFileApi } from '@/api/skillSwapApi';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import styles from './ProfileAvatar.module.css';
+
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 export function ProfileAvatar() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dispatch = useDispatch();
   const user = useSelector(userSliceSelectors.selectUser);
+  const { user: authUser, login } = useAuth();
   const registrationData = JSON.parse(localStorage.getItem('registrationData') || '{}');
-  const [avatarPreview, setAvatarPreview] = useState(registrationData?.avatar || user?.image || '');
+  const currentImage = typeof user?.image === 'string' ? user.image : '';
+  const [avatarPreview, setAvatarPreview] = useState(
+    authUser?.avatar || registrationData?.avatar || currentImage,
+  );
   const [error, setError] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
 
-  const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
-    if (!file.type.match('image.*')) {
-      setError('Только изображения разрешены');
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setError('Можно загрузить только jpeg, png, gif или webp');
       return;
     }
 
@@ -25,32 +35,34 @@ export function ProfileAvatar() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = event => {
-      if (event.target?.result) {
-        const avatarUrl = event.target.result as string;
-        setAvatarPreview(avatarUrl);
-        setError('');
+    try {
+      setIsUploading(true);
+      setError('');
+      const { url } = await uploadFileApi(file);
+      await updateAvatarApi(url);
 
-        // Обновляем в localStorage
-        const updatedRegistrationData = {
-          ...registrationData,
-          avatar: avatarUrl,
-        };
-        localStorage.setItem('registrationData', JSON.stringify(updatedRegistrationData));
+      setAvatarPreview(url);
 
-        // Обновляем в Redux
-        if (user) {
-          dispatch(
-            userSliceActions.setUserData({
-              ...user,
-              image: avatarUrl,
-            }),
-          );
-        }
+      const stored = JSON.parse(localStorage.getItem('registrationData') || '{}');
+      localStorage.setItem('registrationData', JSON.stringify({ ...stored, avatar: url }));
+
+      if (authUser) {
+        login({ ...authUser, avatar: url });
       }
-    };
-    reader.readAsDataURL(file);
+
+      if (user) {
+        dispatch(
+          userSliceActions.setUserData({
+            ...user,
+            image: url,
+          }),
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось обновить аватар');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (
@@ -68,13 +80,15 @@ export function ProfileAvatar() {
         type="file"
         ref={fileInputRef}
         onChange={handleAvatarChange}
-        accept="image/*"
+        accept="image/jpeg,image/png,image/gif,image/webp"
         style={{ display: 'none' }}
       />
       <button
         className={styles.profileEditPhotoBtn}
         onClick={() => fileInputRef.current?.click()}
         type="button"
+        disabled={isUploading}
+        aria-label="Изменить аватар"
       >
         <span className={styles.profileGalleryEdit} />
       </button>
