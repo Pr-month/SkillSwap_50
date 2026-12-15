@@ -1,6 +1,6 @@
 import { Skill } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
-import { TServerResponse } from '@/shared/utils/api';
+import { TLoginResponse, TServerResponse } from '@/shared/utils/api';
 import { getCookie } from '@/shared/utils/cookies';
 
 const API_BASE_URL = (import.meta.env.VITE_SKILLSWAP_API_URL || '/api').replace(/\/+$/, '');
@@ -16,7 +16,6 @@ const assertSuccess = <T>(response: { success: boolean; data: T }, errorText: st
 type SkillResponse = ServerResponse<Skill[]>;
 
 type UsersResponse = ServerResponse<User[]>;
-type AuthResponse = ServerResponse<{ accessToken: string; refreshToken: string }>;
 
 export const getSkillsApi = async () => {
   const res = await fetch(`${API_BASE_URL}/skills`);
@@ -36,15 +35,14 @@ export type LoginData = {
 };
 
 export const loginUserApi = async (data: LoginData) => {
-  const res = await fetch(`${API_BASE_URL}/login`, {
+  const res = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
     },
     body: JSON.stringify(data),
   });
-  const checkedRes = await checkResponse<AuthResponse>(res);
-  return assertSuccess(checkedRes, 'Не удалось залогиниться');
+  return checkResponse<TLoginResponse>(res);
 };
 
 // Добавляем тип для обновления профиля

@@ -4,8 +4,11 @@ import { AUTH_USER_SLICE } from '../../slices/slicesName';
 
 vi.mock('@/shared/mocks/authMock', () => ({
   getUserApi: vi.fn(),
-  loginUserApi: vi.fn(),
   logoutApi: vi.fn(),
+}));
+
+vi.mock('@/api/skillSwapApi', () => ({
+  loginUserApi: vi.fn(),
 }));
 
 vi.mock('@/shared/utils/cookies', () => ({
@@ -48,9 +51,13 @@ describe('authUser thunks', () => {
 
   describe('loginUser', () => {
     test('успешный логин', async () => {
-      const { loginUserApi } = await import('@/shared/mocks/authMock');
+      const { loginUserApi } = await import('@/api/skillSwapApi');
       const { setCookie } = await import('@/shared/utils/cookies');
-      const authData = { accessToken: 'token', refreshToken: 'refresh' };
+      localStorage.setItem('refreshToken', 'stale-refresh');
+      const authData = {
+        accessToken: 'token',
+        user: { _id: '1', name: 'Test', email: 'test@example.com' },
+      };
       (loginUserApi as jest.Mock).mockResolvedValue(authData);
 
       const dispatch = vi.fn();
@@ -60,11 +67,11 @@ describe('authUser thunks', () => {
       expect(result.type).toBe(`${AUTH_USER_SLICE}/loginUser/fulfilled`);
       expect(result.payload).toEqual(authData);
       expect(setCookie as jest.Mock).toHaveBeenCalledWith('accessToken', 'token');
-      expect(localStorage.getItem('refreshToken')).toBe('refresh');
+      expect(localStorage.getItem('refreshToken')).toBeNull();
     });
 
     test('ошибка логина', async () => {
-      const { loginUserApi } = await import('@/shared/mocks/authMock');
+      const { loginUserApi } = await import('@/api/skillSwapApi');
       (loginUserApi as jest.Mock).mockRejectedValue('error');
 
       const dispatch = vi.fn();
