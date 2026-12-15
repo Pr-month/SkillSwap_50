@@ -6,6 +6,7 @@ import { stepActions } from '@/services/slices/stepSlice';
 import { loginUser } from '@/services/thunk/authUser';
 import { updateStepOneData } from '@/services/slices/registrationSlice';
 import { getErrorMessage } from '@/shared/utils/errorMessage';
+import { PASSWORD_MIN_LENGTH, validateEmail, validatePassword } from '../validation';
 
 const INVALID_CREDENTIALS_TEXT =
   'Email или пароль введён неверно. Пожалуйста проверьте правильность введённых данных';
@@ -18,7 +19,7 @@ export const AuthFormContainer = ({ isFirstStage = true }) => {
   const [errors, setErrors] = useState({
     email: '',
     password: '',
-    passwordIsFirstStage: 'Пароль должен содержать не менее 8 знаков',
+    passwordIsFirstStage: `Пароль должен содержать не менее ${PASSWORD_MIN_LENGTH} знаков`,
     form: '',
   });
   const [touched, setTouched] = useState({
@@ -30,18 +31,6 @@ export const AuthFormContainer = ({ isFirstStage = true }) => {
 
   const textContent = isFirstStage ? PAGE_TEXTS.registration : PAGE_TEXTS.firstStage;
 
-  const validateEmail = (value: string) => {
-    if (!value.trim()) return 'Поле Email обязательно для заполнения';
-    if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(value)) return 'Некорректный формат email';
-    return '';
-  };
-
-  const validatePassword = (value: string) => {
-    if (!value.trim()) return 'Поле Пароль обязательно для заполнения';
-    if (value.length < 8) return 'Пароль должен содержать минимум 8 символов';
-    return '';
-  };
-
   const validateField = useCallback(() => {
     const emailError = touched.email ? validateEmail(email) : '';
     const passwordError = touched.password ? validatePassword(password) : '';
@@ -52,7 +41,7 @@ export const AuthFormContainer = ({ isFirstStage = true }) => {
       password: passwordError,
       passwordIsFirstStage: !validatePassword(password)
         ? 'Надёжный'
-        : 'Пароль должен содержать не менее 8 знаков',
+        : `Пароль должен содержать не менее ${PASSWORD_MIN_LENGTH} знаков`,
       form: hasFieldErrors ? INVALID_CREDENTIALS_TEXT : '',
     });
   }, [email, password, touched.email, touched.password]);
