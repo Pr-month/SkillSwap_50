@@ -1,10 +1,9 @@
 import { Skill } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
+import { TLoginResponse } from '@/shared/utils/api';
 import { getCookie } from '@/shared/utils/cookies';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';  
-const URL = API_BASE_URL ? `${API_BASE_URL}` : '';
-
+const API_BASE_URL = (import.meta.env.VITE_SKILLSWAP_API_URL || '/api').replace(/\/+$/, '');
 
 /**
  * Читает тело ответа и возвращает его как есть, без обёрток success/data.
@@ -50,8 +49,6 @@ export const getAuthHeaders = (): Record<string, string> => {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
 };
 
-type AuthResponse = { accessToken: string; refreshToken: string };
-
 export type TSkillsResponse = {
   skills: Skill[];
   total: number;
@@ -60,14 +57,14 @@ export type TSkillsResponse = {
 };
 
 export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
-  const res = await fetch(`/api/skills`, {
+  const res = await fetch(`${API_BASE_URL}/skills`, {
     headers: getAuthHeaders(),
   });
   return checkResponse<TSkillsResponse | Skill[]>(res);
 };
 
 export const getUsersApi = async () => {
-  const res = await fetch(`/api/users/all`, {
+  const res = await fetch(`${API_BASE_URL}/users/all`, {
     headers: getAuthHeaders(),
   });
   return checkResponse<User[]>(res);
@@ -79,14 +76,14 @@ export type LoginData = {
 };
 
 export const loginUserApi = async (data: LoginData) => {
-  const res = await fetch(`/api/login`, {
+  const res = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
     },
     body: JSON.stringify(data),
   });
-  return checkResponse<AuthResponse>(res);
+  return checkResponse<TLoginResponse>(res);
 };
 
 // Добавляем тип для обновления профиля
@@ -105,7 +102,7 @@ export type TUpdateProfileResponse = {
 
 // Добавляем метод для обновления профиля
 export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfileResponse> => {
-  return fetch(`${URL}/api/profile`, {
+  return fetch(`${API_BASE_URL}/profile`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
