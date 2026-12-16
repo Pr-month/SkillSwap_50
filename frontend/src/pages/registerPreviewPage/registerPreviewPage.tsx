@@ -1,7 +1,6 @@
 import { ProposalPreviewModal } from '@/features/auth/proposalPreviewModal/proposalPreviewModal';
 import { registerUser } from '@/services/slices/registrationSlice';
 import { useDispatch, useSelector } from '@/services/store/store';
-import { loginUser } from '@/services/thunk/authUser';
 import { TeachableSkill } from '@/widgets/skillCard/skillCard';
 import { FC } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -24,6 +23,25 @@ const RegisterPreviewPage: FC = () => {
     customSkillId: stepThreeData.customSkillId,
   } as TeachableSkill;
 
+  const handleSuccess = async () => {
+    try {
+      await dispatch(
+        registerUser({
+          ...stepOneData,
+          ...stepTwoData,
+          ...stepThreeData,
+        }),
+      ).unwrap();
+
+      navigate('/register/success', {
+        state: { background: location },
+      });
+    } catch {
+      // Ошибку регистрации обрабатываем на форме, чтобы не уводить пользователя
+      // с заполненных шагов.
+    }
+  };
+
   return (
     <ProposalPreviewModal
       userId={stepThreeData.userId || ''}
@@ -35,28 +53,7 @@ const RegisterPreviewPage: FC = () => {
       onEdit={() => {
         navigate('/register');
       }}
-      onSuccess={() => {
-        dispatch(
-          registerUser({
-            ...stepOneData,
-            ...stepTwoData,
-            ...stepThreeData,
-          }),
-        )
-          .unwrap()
-          .then(() => {
-            // Вход
-            dispatch(
-              loginUser({
-                email: stepOneData.email || '',
-                password: stepOneData.password || '',
-              }),
-            );
-          });
-        navigate('/register/success', {
-          state: { background: location },
-        });
-      }}
+      onSuccess={handleSuccess}
     />
   );
 };

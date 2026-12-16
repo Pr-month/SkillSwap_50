@@ -11,6 +11,7 @@ describe('catalogSelectors', () => {
         birthdate: '',
         gender: 'Мужской',
         city: 'Москва',
+        cityId: 1,
         categories: [],
         subcategories: [],
         avatar: '',

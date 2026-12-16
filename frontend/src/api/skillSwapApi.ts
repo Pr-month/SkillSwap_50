@@ -1,35 +1,213 @@
 import { Skill } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
-import { TServerResponse } from '@/shared/utils/api';
-import { getCookie } from '@/shared/utils/cookies';
+import { TLoginResponse } from '@/shared/utils/api';
+import { getCookie, setCookie } from '@/shared/utils/cookies';
+import { notifySessionExpired } from '@/shared/utils/session';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';  
-const URL = API_BASE_URL ? `${API_BASE_URL}` : '';
+const API_BASE_URL = (import.meta.env.VITE_SKILLSWAP_API_URL || '/api').replace(/\/+$/, '');
+const REFRESH_TOKEN_KEY = 'refreshToken';
+const ACCESS_TOKEN_COOKIE = 'accessToken';
+// Vite-прокси убирает префикс /api, поэтому бэкенд получает POST /auth/refresh.
+const REFRESH_URL = `${API_BASE_URL}/auth/refresh`;
 
+/**
+ * Читает тело ответа и возвращает его как есть, без обёрток success/data.
+ * Пустое тело не парсим через json(), чтобы не получить ошибку.
+ */
+const readResponseBody = async <T>(res: Response): Promise<T | undefined> => {
+  if (res.status === 204 || res.status === 205) {
+    return undefined;
+  }
 
-const checkResponse = <T>(res: Response): Promise<T> =>
-  res.ok ? res.json() : res.json().then(err => Promise.reject(err));
+  if (typeof res.text === 'function') {
+    const text = await res.text();
+    if (typeof text === 'string') {
+      return text.trim() ? (JSON.parse(text) as T) : undefined;
+    }
+  }
 
-const assertSuccess = <T>(response: { success: boolean; data: T }, errorText: string) => {
-  if (!response.success) throw new Error(errorText);
-  return response.data;
+  if (typeof res.json === 'function') {
+    return (await res.json()) as T;
+  }
+
+  return undefined;
 };
 
-type SkillResponse = ServerResponse<Skill[]>;
+const checkResponse = async <T>(res: Response): Promise<T> => {
+  const body = await readResponseBody<T>(res);
 
-type UsersResponse = ServerResponse<User[]>;
-type AuthResponse = ServerResponse<{ accessToken: string; refreshToken: string }>;
+  if (!res.ok) {
+    return Promise.reject(body ?? new Error(`Ошибка запроса: ${res.status}`));
+  }
 
-export const getSkillsApi = async () => {
-  const res = await fetch(`/api/skills`);
-  const checkedRes = await checkResponse<SkillResponse>(res);
-  return assertSuccess(checkedRes, 'Не удалось получить навыки');
+  return body as T;
+};
+
+/**
+ * Заголовок Authorization с Bearer-токеном для запросов,
+ * которым нужна авторизация. Для гостя возвращает пустой объект,
+ * чтобы публичные запросы (например, каталог) открывались без токена.
+ */
+export const getAuthHeaders = (): Record<string, string> => {
+  const accessToken = getCookie(ACCESS_TOKEN_COOKIE);
+
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+};
+
+type Tokens = { accessToken: string; refreshToken: string };
+
+let refreshRequest: Promise<Tokens> | null = null;
+
+const isTokens = (data: unknown): data is Tokens => {
+  if (!data || typeof data !== 'object') return false;
+
+  const { accessToken, refreshToken } = data as Partial<Tokens>;
+  return Boolean(accessToken && refreshToken);
+};
+
+const saveTokens = (tokens: Tokens) => {
+  setCookie(ACCESS_TOKEN_COOKIE, tokens.accessToken);
+  localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+};
+
+/**
+ * Обновляет пару токенов через POST /auth/refresh.
+ * Параллельные 401 используют один общий запрос, чтобы не отправлять
+ * один и тот же refreshToken несколько раз.
+ */
+export const refreshAccessToken = (): Promise<Tokens> => {
+  if (refreshRequest) return refreshRequest;
+
+  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+  if (!refreshToken) {
+    return Promise.reject(new Error('Refresh token отсутствует'));
+  }
+
+  refreshRequest = fetch(REFRESH_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8',
+    },
+    body: JSON.stringify({ refreshToken }),
+  })
+    .then(res => checkResponse<Tokens>(res))
+    .then(tokens => {
+      if (!isTokens(tokens)) {
+        throw new Error('Некорректный ответ при обновлении токенов');
+      }
+
+      saveTokens(tokens);
+      return tokens;
+    })
+    .finally(() => {
+      refreshRequest = null;
+    });
+
+  return refreshRequest;
+};
+
+const withAuthHeaders = (headers?: HeadersInit): Record<string, string> => {
+  const result: Record<string, string> = {};
+
+  if (headers instanceof Headers) {
+    headers.forEach((value, key) => {
+      result[key] = value;
+    });
+  } else if (Array.isArray(headers)) {
+    headers.forEach(([key, value]) => {
+      result[key] = value;
+    });
+  } else if (headers) {
+    Object.assign(result, headers);
+  }
+
+  Object.keys(result).forEach(key => {
+    if (key.toLowerCase() === 'authorization') {
+      delete result[key];
+    }
+  });
+
+  return { ...result, ...getAuthHeaders() };
+};
+
+/**
+ * Выполняет запрос с accessToken. При 401 и наличии refreshToken
+ * один раз обновляет пару токенов и повторяет запрос.
+ * Если обновить токены не удалось, предлагает войти заново.
+ */
+const requestWithAuth = async <T>(url: string, options: RequestInit = {}): Promise<T> => {
+  const performRequest = () =>
+    fetch(url, {
+      ...options,
+      headers: withAuthHeaders(options.headers),
+    });
+
+  const response = await performRequest();
+  if (response.status !== 401) {
+    return checkResponse<T>(response);
+  }
+
+  if (!localStorage.getItem(REFRESH_TOKEN_KEY)) {
+    notifySessionExpired();
+    return checkResponse<T>(response);
+  }
+
+  try {
+    await refreshAccessToken();
+  } catch {
+    notifySessionExpired();
+    return checkResponse<T>(response);
+  }
+
+  const retryResponse = await performRequest();
+  if (retryResponse.status === 401) {
+    notifySessionExpired();
+  }
+
+  return checkResponse<T>(retryResponse);
+};
+
+export type TSkillsResponse = {
+  skills: Skill[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+export type TCurrentUser = {
+  id: number;
+  name: string;
+  about: string | null;
+  city: { id: number; name: string } | null;
+  gender: 'MALE' | 'FEMALE' | null;
+  avatar: string | null;
+  age: number | null;
+};
+
+export type TCity = {
+  id: number;
+  name: string;
+};
+
+export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
+  return requestWithAuth<TSkillsResponse | Skill[]>(`${API_BASE_URL}/skills`);
+};
+
+export const getCitiesApi = (search: string, signal?: AbortSignal): Promise<TCity[]> => {
+  const query = search.trim();
+  const url = query
+    ? `${API_BASE_URL}/cities?search=${encodeURIComponent(query)}`
+    : `${API_BASE_URL}/cities`;
+
+  return requestWithAuth<TCity[]>(url, { signal });
 };
 
 export const getUsersApi = async () => {
-  const res = await fetch(`/api/users/all`);
-  const checkedRes = await checkResponse<UsersResponse>(res);
-  return assertSuccess(checkedRes, 'Не удалось получить данные о пользователях');
+  return requestWithAuth<User[]>(`${API_BASE_URL}/users/all`);
+};
+
+export const getCurrentUserApi = (): Promise<TCurrentUser> => {
+  return requestWithAuth<TCurrentUser>(`${API_BASE_URL}/users/me`);
 };
 
 export type LoginData = {
@@ -38,15 +216,63 @@ export type LoginData = {
 };
 
 export const loginUserApi = async (data: LoginData) => {
-  const res = await fetch(`/api/login`, {
+  const res = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
     },
     body: JSON.stringify(data),
   });
-  const checkedRes = await checkResponse<AuthResponse>(res);
-  return assertSuccess(checkedRes, 'Не удалось залогиниться');
+  return checkResponse<TLoginResponse>(res);
+};
+
+export type TRegisterUserData = {
+  name: string;
+  email: string;
+  password: string;
+  avatar?: string;
+  birthdate?: string;
+  cityId?: number;
+  gender?: 'MALE' | 'FEMALE';
+};
+
+export type TRegisteredUser = {
+  id: number;
+  name: string;
+  email: string;
+  about: string | null;
+  birthdate: string | null;
+  city: TCity | null;
+  gender: 'MALE' | 'FEMALE' | null;
+  avatar: string | null;
+  role?: string;
+};
+
+export type TRegisterResponse = {
+  user: TRegisteredUser;
+  accessToken: string;
+  refreshToken: string;
+};
+
+export const registerUserApi = async (
+  data: TRegisterUserData,
+): Promise<TRegisterResponse> => {
+  const res = await fetch(`${API_BASE_URL}/auth/register`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8',
+    },
+    body: JSON.stringify(data),
+  });
+  return checkResponse<TRegisterResponse>(res);
+};
+
+export const logoutUserApi = async (): Promise<void> => {
+  const res = await fetch(`${API_BASE_URL}/auth/logout`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  return checkResponse<void>(res);
 };
 
 // Добавляем тип для обновления профиля
@@ -59,23 +285,17 @@ export type TUpdateProfileData = {
   avatar?: string;
 };
 
-export type TUpdateProfileResponse = TServerResponse<{
+export type TUpdateProfileResponse = {
   user: User;
-}>;
+};
 
 // Добавляем метод для обновления профиля
 export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfileResponse> => {
-  return fetch(`${URL}/api/profile`, {
+  return requestWithAuth<TUpdateProfileResponse>(`${API_BASE_URL}/profile`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
-      authorization: getCookie('accessToken') || '',
     },
     body: JSON.stringify(data),
-  }).then(res => checkResponse<TUpdateProfileResponse>(res));
-};
-
-export type ServerResponse<T> = {
-  success: boolean;
-  data: T;
+  });
 };

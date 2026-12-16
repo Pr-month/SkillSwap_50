@@ -1,7 +1,10 @@
+import { registerUserApi } from '@/api/skillSwapApi';
+import type { TRegisterResponse, TRegisterUserData } from '@/api/skillSwapApi';
 import { SkillCategory, SkillSubcategory } from '@/entities/skill/model/types';
-import { russianCities } from '@/shared/lib/cities';
+import { User } from '@/entities/user/model/types';
+import { setCookie } from '@/shared/utils/cookies';
+import { getErrorMessage } from '@/shared/utils/errorMessage';
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
-type City = (typeof russianCities)[number];
 
 export type TFullRegistrationData = TStepOneData & TStepTwoData & TStepThreeData;
 
@@ -15,7 +18,8 @@ export type TStepTwoData = {
   name: string | undefined;
   birthdate: string | undefined;
   gender: 'Мужской' | 'Женский' | undefined;
-  city: City | undefined;
+  city: string | undefined;
+  cityId?: number;
   categories: SkillCategory[] | undefined;
   subcategories: SkillSubcategory<SkillCategory>[] | undefined;
 };
@@ -49,6 +53,7 @@ const initialState: RegistrationState = {
     birthdate: undefined,
     gender: undefined,
     city: undefined,
+    cityId: undefined,
     categories: undefined,
     subcategories: undefined,
     avatar: undefined,
@@ -67,10 +72,92 @@ const initialState: RegistrationState = {
   loading: false,
 };
 
-export const registerUser = createAsyncThunk(
+const formatBirthdateForApi = (birthdate?: string): string | undefined => {
+  if (!birthdate) return undefined;
+
+  if (/^\d{4}-\d{2}-\d{2}/.test(birthdate)) {
+    return birthdate.slice(0, 10);
+  }
+
+  const [day, month, year] = birthdate.split('.');
+  if (!day || !month || !year) return birthdate;
+
+  return `${year.padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+};
+
+const mapGenderToApi = (
+  gender: TStepTwoData['gender'],
+): TRegisterUserData['gender'] => {
+  if (!gender) return undefined;
+  return gender === 'Мужской' ? 'MALE' : 'FEMALE';
+};
+
+/**
+ * Собирает тело POST /auth/register только из данных профиля.
+ * Данные навыка с третьего шага в регистрацию не отправляются.
+ */
+export const getRegisterUserData = (data: TFullRegistrationData): TRegisterUserData => {
+  const payload: TRegisterUserData = {
+    name: data.name ?? '',
+    email: data.email ?? '',
+    password: data.password ?? '',
+  };
+
+  if (data.avatar) payload.avatar = data.avatar;
+
+  const birthdate = formatBirthdateForApi(data.birthdate);
+  if (birthdate) payload.birthdate = birthdate;
+
+  const gender = mapGenderToApi(data.gender);
+  if (gender) payload.gender = gender;
+
+  if (data.cityId !== undefined) payload.cityId = data.cityId;
+
+  return payload;
+};
+
+export const mapRegisteredUserToUser = (
+  registeredUser: TRegisterResponse['user'] | User,
+): User => {
+  if ('_id' in registeredUser) {
+    return registeredUser;
+  }
+
+  const gender =
+    registeredUser.gender === 'MALE'
+      ? 'male'
+      : registeredUser.gender === 'FEMALE'
+        ? 'female'
+        : 'any';
+
+  return {
+    _id: String(registeredUser.id),
+    name: registeredUser.name,
+    email: registeredUser.email,
+    image: registeredUser.avatar ?? '',
+    city: registeredUser.city?.name ?? '',
+    gender,
+    birthdayDate: registeredUser.birthdate ?? '',
+    description: registeredUser.about ?? '',
+    likes: [],
+    wantsToLearn: [],
+    createdAt: '',
+  } as unknown as User;
+};
+
+export const registerUser = createAsyncThunk<TRegisterResponse, TFullRegistrationData>(
   'registration/submit',
-  async (data: TFullRegistrationData) => {
-    localStorage.setItem('registrationData', JSON.stringify(data));
+  async (data, { rejectWithValue }) => {
+    try {
+      const response = await registerUserApi(getRegisterUserData(data));
+
+      setCookie('accessToken', response.accessToken);
+      localStorage.setItem('refreshToken', response.refreshToken);
+
+      return response;
+    } catch (error) {
+      return rejectWithValue(error);
+    }
   },
 );
 
@@ -116,12 +203,14 @@ const registrationSlice = createSlice({
     builder
       .addCase(registerUser.pending, state => {
         state.loading = true;
+        state.error = undefined;
       })
       .addCase(registerUser.fulfilled, () => {
         return initialState;
       })
       .addCase(registerUser.rejected, (state, action) => {
-        state.error = action.error.message;
+        state.loading = false;
+        state.error = getErrorMessage(action.payload ?? action.error.message);
       });
   },
 });
