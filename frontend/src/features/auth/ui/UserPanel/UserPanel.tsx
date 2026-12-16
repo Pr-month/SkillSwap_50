@@ -4,9 +4,11 @@ import { useState, useRef, useEffect } from 'react';
 import { NotificationMenu } from '../NotificationMenu/NotificationMenu';
 import styles from './UserPanel.module.css';
 import { Link, useNavigate } from 'react-router-dom';
+import { useNewRequestNotifications } from '@/shared/hooks/useNewRequestNotifications';
 
 export const UserPanel = () => {
   const { user, logout } = useAuth();
+  useNewRequestNotifications();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);

@@ -4,6 +4,9 @@ import { UserPanel } from './UserPanel';
 import { vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { rootReducer } from '@/services/store/store';
 
 vi.mock('../NotificationMenu/NotificationMenu', () => ({
   NotificationMenu: ({ isOpen }: { isOpen: boolean }) => (
@@ -18,13 +21,15 @@ const renderWithAuth = () => {
   const authState = { isAuthenticated: true, user };
   localStorage.setItem('auth', JSON.stringify(authState));
   return render(
-    <BrowserRouter>
-      <AuthProvider>
-        <div data-testid="app-container">
-          <UserPanel />
-        </div>
-      </AuthProvider>
-    </BrowserRouter>,
+    <Provider store={configureStore({ reducer: rootReducer })}>
+      <BrowserRouter>
+        <AuthProvider>
+          <div data-testid="app-container">
+            <UserPanel />
+          </div>
+        </AuthProvider>
+      </BrowserRouter>
+    </Provider>,
   );
 };
 

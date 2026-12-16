@@ -1,4 +1,5 @@
 import {
+  selectExchageRequests,
   selectFromUserExchangeRequest,
   selectToUserExchangeRequest,
 } from '@/services/selectors/exchangeSelectors';
@@ -29,6 +30,9 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
   // Получаем данные из Redux
   const incoming = useSelector(selectToUserExchangeRequest);
   const outgoing = useSelector(selectFromUserExchangeRequest);
+  const liveIncoming = useSelector(selectExchageRequests).filter(
+    req => req.type === 'incoming' && req.message && !incoming.some(item => item.id === req.id),
+  );
 
   if (!isOpen) return null;
   //{
@@ -96,9 +100,20 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
       status: req.status,
       date: formatDate(req.createdAt),
       message:
-        req.status === 'pending'
+        req.message ??
+        (req.status === 'pending'
           ? 'Предложен обмен — нажмите для ответа'
-          : `Вы ${req.status === 'accepted' ? 'приняли' : 'отклонили'} этот обмен`,
+          : `Вы ${req.status === 'accepted' ? 'приняли' : 'отклонили'} этот обмен`),
+      isNew: !req.isRead,
+    })),
+
+    ...liveIncoming.map(req => ({
+      id: req.id,
+      userName: req.fromUserName,
+      type: 'incoming' as const,
+      status: req.status,
+      date: formatDate(req.createdAt),
+      message: req.message ?? 'Поступила новая заявка',
       isNew: !req.isRead,
     })),
 
