@@ -226,6 +226,47 @@ export const loginUserApi = async (data: LoginData) => {
   return checkResponse<TLoginResponse>(res);
 };
 
+export type TRegisterUserData = {
+  name: string;
+  email: string;
+  password: string;
+  avatar?: string;
+  birthdate?: string;
+  cityId?: number;
+  gender?: 'MALE' | 'FEMALE';
+};
+
+export type TRegisteredUser = {
+  id: number;
+  name: string;
+  email: string;
+  about: string | null;
+  birthdate: string | null;
+  city: TCity | null;
+  gender: 'MALE' | 'FEMALE' | null;
+  avatar: string | null;
+  role?: string;
+};
+
+export type TRegisterResponse = {
+  user: TRegisteredUser;
+  accessToken: string;
+  refreshToken: string;
+};
+
+export const registerUserApi = async (
+  data: TRegisterUserData,
+): Promise<TRegisterResponse> => {
+  const res = await fetch(`${API_BASE_URL}/auth/register`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8',
+    },
+    body: JSON.stringify(data),
+  });
+  return checkResponse<TRegisterResponse>(res);
+};
+
 export const logoutUserApi = async (): Promise<void> => {
   const res = await fetch(`${API_BASE_URL}/auth/logout`, {
     method: 'POST',

@@ -6,6 +6,7 @@ import {
   getUsersApi,
   loginUserApi,
   logoutUserApi,
+  registerUserApi,
   updateProfileApi,
 } from '../skillSwapApi';
 import type { TUpdateProfileData } from '../skillSwapApi';
@@ -318,6 +319,48 @@ describe('skillSwapApi', () => {
         'Content-Type': 'application/json;charset=utf-8',
       },
       body: JSON.stringify({ email: 'anna@example.com', password: 'password123' }),
+    });
+    expect(data).toEqual(response);
+  });
+
+  test('отправляет данные профиля на POST /auth/register без данных навыка', async () => {
+    const response = {
+      user: {
+        id: 1,
+        name: 'Анна',
+        email: 'anna@example.com',
+        about: null,
+        birthdate: '1990-05-15',
+        city: { id: 42, name: 'Казань' },
+        gender: 'FEMALE',
+        avatar: '/uploads/avatar.png',
+      },
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+    };
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue(response),
+    });
+
+    const payload = {
+      name: 'Анна',
+      email: 'anna@example.com',
+      password: 'password123',
+      avatar: '/uploads/avatar.png',
+      birthdate: '1990-05-15',
+      cityId: 42,
+      gender: 'FEMALE' as const,
+    };
+
+    const data = await registerUserApi(payload);
+
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json;charset=utf-8',
+      },
+      body: JSON.stringify(payload),
     });
     expect(data).toEqual(response);
   });
