@@ -8,6 +8,7 @@ import { selectIsLiked } from '@/services/selectors/likeSelectors';
 import { toggleLike } from '@/services/slices/likeSlice';
 import { useNavigate } from 'react-router-dom';
 import { useExchange } from '@/shared/hooks/useExchange';
+import { resolveBackendFileUrl } from '@/shared/utils/backendFile';
 
 type UserCardProps = User & {
   showLike?: boolean;
@@ -44,7 +45,7 @@ export const UserCard: React.FC<UserCardProps> = ({
     navigate(`/skill/${_id}`);
   };
 
-  const imageUrl = typeof image === 'string' ? image : undefined;
+  const imageUrl = typeof image === 'string' ? resolveBackendFileUrl(image) : undefined;
 
   return (
     <div className={styles.cardContainer}>

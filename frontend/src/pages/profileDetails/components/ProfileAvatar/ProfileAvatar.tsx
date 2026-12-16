@@ -1,6 +1,7 @@
 import { useRef, ChangeEvent, useState } from 'react';
 import { useSelector, useDispatch } from '@/services/store/store';
 import { userSliceSelectors, userSliceActions } from '@/services/slices/authSlice';
+import { resolveBackendFileUrl } from '@/shared/utils/backendFile';
 import styles from './ProfileAvatar.module.css';
 
 export function ProfileAvatar() {
@@ -56,7 +57,7 @@ export function ProfileAvatar() {
   return (
     <div className={styles.profileAvatarBlock}>
       <img
-        src={avatarPreview || '/default-avatar.png'}
+        src={resolveBackendFileUrl(avatarPreview) || '/default-avatar.png'}
         alt="Аватар"
         className={styles.profileAvatar}
         onError={e => {

@@ -79,6 +79,7 @@ describe('UserPanel', () => {
 
   afterEach(() => {
     document.body.classList.remove('menu-open');
+    vi.unstubAllEnvs();
   });
 
   it('должен отображать имя пользователя и аватар', () => {
@@ -93,6 +94,14 @@ describe('UserPanel', () => {
     renderWithAuth({ ...defaultUser, image: '/uploads/avatar.jpg' });
     const avatar = screen.getByAltText('User avatar');
     expect(avatar).toHaveAttribute('src', '/uploads/avatar.jpg');
+  });
+
+  it('должен запрашивать аватар с бэкенда при абсолютном URL API', () => {
+    vi.stubEnv('VITE_SKILLSWAP_API_URL', 'http://localhost:3000/api');
+    renderWithAuth({ ...defaultUser, image: '/uploads/avatar.jpg' });
+
+    const avatar = screen.getByAltText('User avatar');
+    expect(avatar).toHaveAttribute('src', 'http://localhost:3000/uploads/avatar.jpg');
   });
 
   it('должен открывать и закрывать меню при клике на userInfo', async () => {
