@@ -12,6 +12,7 @@ interface ExchangeRequest {
   status?: 'pending' | 'accepted' | 'rejected';
   type?: 'incoming' | 'outgoing';
   createdAt: string;
+  message?: string;
 }
 
 interface ExchangeState {
@@ -119,6 +120,43 @@ const exchangeSlice = createSlice({
       });
       localStorage.setItem(LS_EXCHANGE_KEY, JSON.stringify(state.requests));
     },
+    incomingRequestReceived: (
+      state,
+      action: PayloadAction<{
+        requestId: number;
+        senderId: number;
+        senderName: string | null;
+        message: string;
+        currentUserId?: string | number;
+      }>,
+    ) => {
+      const { requestId, senderId, senderName, message, currentUserId } = action.payload;
+      const request = state.requests.find(req => String(req.id) === String(requestId));
+
+      if (request) {
+        request.type = 'incoming';
+        request.status = 'pending';
+        request.isRead = false;
+        request.message = message;
+        request.fromUserId = senderId;
+        request.fromUserName = senderName || request.fromUserName;
+        if (currentUserId) request.toUserId = currentUserId;
+      } else {
+        state.requests.unshift({
+          id: requestId,
+          fromUserId: senderId,
+          fromUserName: senderName || 'Пользователь',
+          toUserId: currentUserId ?? '',
+          status: 'pending',
+          type: 'incoming',
+          isRead: false,
+          createdAt: new Date().toISOString(),
+          message,
+        });
+      }
+
+      localStorage.setItem(LS_EXCHANGE_KEY, JSON.stringify(state.requests));
+    },
     updateRequestStatus: (
       state,
       action: PayloadAction<{
@@ -158,6 +196,7 @@ export const {
   markAsRead,
   markAllAsRead,
   updateRequestStatus,
+  incomingRequestReceived,
 } = exchangeSlice.actions;
 
 export const exchangeReducer = exchangeSlice.reducer;

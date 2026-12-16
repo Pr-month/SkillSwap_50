@@ -1,5 +1,5 @@
 import { useSelector } from '@/services/store/store';
-import { selectToUserExchangeRequest } from '@/services/selectors/exchangeSelectors';
+import { selectExchageRequests } from '@/services/selectors/exchangeSelectors';
 import { UserCard } from '@/widgets/userCard/userCard';
 import { usersData } from '@/shared/mocks/usersData';
 import { Button } from '@/shared/ui/button/button';
@@ -13,7 +13,7 @@ export function ProfileRequests() {
   const navigate = useNavigate();
 
   // ✅ useSelector ПЕРВЫМ!
-  const allRequests = useSelector(selectToUserExchangeRequest);
+  const allRequests = useSelector(selectExchageRequests);
   
   // ✅ Ранний редирект БЕЗ return (не прерывает hooks)
   useEffect(() => {
@@ -23,7 +23,9 @@ export function ProfileRequests() {
   }, [user, navigate]);
 
   // ✅ Логика после всех hooks
-  const requests = allRequests.filter(request => request.toUserId === user?.id || false);
+  const requests = allRequests.filter(
+    request => request.toUserId === user?.id || request.type === 'incoming',
+  );
 
   if (requests.length === 0) {
     return (
@@ -39,10 +41,18 @@ export function ProfileRequests() {
   return (
     <div className={styles.container}>
       {requests.map(request => {
-        const user = usersData.find(u => u._id === request.fromUserId);
-        if (!user) return null;
+        const sender = usersData.find(u => u._id === request.fromUserId);
+        if (!sender) {
+          return (
+            <div key={request.id} className={styles.emptyContainer}>
+              <p className={styles.emptyText}>
+                {request.message || `Новая заявка от ${request.fromUserName}`}
+              </p>
+            </div>
+          );
+        }
 
-        return <UserCard key={request.id} {...user} showDetails={true} />;
+        return <UserCard key={request.id} {...sender} showDetails={true} />;
       })}
     </div>
   );
