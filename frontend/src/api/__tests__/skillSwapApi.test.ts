@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  getCitiesApi,
   getCurrentUserApi,
   getSkillsApi,
   getUsersApi,
@@ -147,6 +148,19 @@ describe('skillSwapApi', () => {
     expect(options.headers).toMatchObject({
       Authorization: 'Bearer me-token',
     });
+  });
+
+  test('ищет города по GET /cities?search=', async () => {
+    const cities = [
+      { id: 1, name: 'Казань' },
+      { id: 2, name: 'Казань-2' },
+    ];
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(cities), { status: 200 }));
+
+    await expect(getCitiesApi(' Каз ')).resolves.toEqual(cities);
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toBe(`${API_BASE_URL}/cities?search=${encodeURIComponent('Каз')}`);
   });
 
   test('при 401 обновляет пару токенов через POST /auth/refresh и повторяет запрос', async () => {

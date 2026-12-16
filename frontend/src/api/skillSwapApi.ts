@@ -184,8 +184,22 @@ export type TCurrentUser = {
   age: number | null;
 };
 
+export type TCity = {
+  id: number;
+  name: string;
+};
+
 export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
   return requestWithAuth<TSkillsResponse | Skill[]>(`${API_BASE_URL}/skills`);
+};
+
+export const getCitiesApi = (search: string, signal?: AbortSignal): Promise<TCity[]> => {
+  const query = search.trim();
+  const url = query
+    ? `${API_BASE_URL}/cities?search=${encodeURIComponent(query)}`
+    : `${API_BASE_URL}/cities`;
+
+  return requestWithAuth<TCity[]>(url, { signal });
 };
 
 export const getUsersApi = async () => {

@@ -16,6 +16,7 @@ const mockState: RootState = {
       birthdate: undefined,
       gender: undefined,
       city: undefined,
+      cityId: undefined,
       categories: undefined,
       subcategories: undefined,
       avatar: undefined,

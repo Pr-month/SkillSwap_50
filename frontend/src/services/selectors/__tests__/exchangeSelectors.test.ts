@@ -17,6 +17,7 @@ const mockState: RootState = {
       birthdate: '',
       gender: 'Мужской',
       city: 'Москва',
+      cityId: 1,
       categories: [],
       subcategories: [],
       avatar: '',
