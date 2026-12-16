@@ -1,4 +1,5 @@
 import {
+  selectExchageRequests,
   selectFromUserExchangeRequest,
   selectToUserExchangeRequest,
 } from '@/services/selectors/exchangeSelectors';
@@ -29,6 +30,13 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
   // Получаем данные из Redux
   const incoming = useSelector(selectToUserExchangeRequest);
   const outgoing = useSelector(selectFromUserExchangeRequest);
+  const liveAccepted = useSelector(selectExchageRequests).filter(
+    req =>
+      req.type === 'outgoing' &&
+      req.status === 'accepted' &&
+      req.message &&
+      !outgoing.some(item => item.id === req.id),
+  );
 
   if (!isOpen) return null;
   //{
@@ -112,11 +120,22 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
         status: req.status,
         date: formatDate(req.createdAt),
         message:
-          req.status === 'accepted'
+          req.message ??
+          (req.status === 'accepted'
             ? `${req.toUserName} принял(а) ваш обмен`
-            : `${req.toUserName} отклонил(а) ваш обмен`,
+            : `${req.toUserName} отклонил(а) ваш обмен`),
         isNew: !req.isRead,
       })),
+
+    ...liveAccepted.map(req => ({
+      id: `accepted-${req.id}`,
+      userName: req.toUserName || 'Пользователь',
+      type: 'outgoing' as const,
+      status: 'accepted' as const,
+      date: formatDate(req.createdAt),
+      message: req.message ?? 'Ваша заявка принята',
+      isNew: !req.isRead,
+    })),
   ];
 
   // Обработчики
@@ -136,7 +155,7 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
     if (type === 'incoming') {
       return status === 'accepted' ? 'принял обмен' : 'предлагает вам обмен';
     } else {
-      return status === 'accepted' ? 'вы приняли обмен' : 'вы отклонили обмен';
+      return status === 'accepted' ? 'принял ваш обмен' : 'вы отклонили обмен';
     }
   };
 
