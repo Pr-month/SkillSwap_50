@@ -6,6 +6,16 @@ export type TApiError = {
   path?: string;
 };
 
+/** Возвращает HTTP-статус ошибки бэкенда, если он есть в ответе. */
+export const getErrorStatus = (error: unknown): number | undefined => {
+  if (!error || typeof error !== 'object') {
+    return undefined;
+  }
+
+  const { statusCode } = error as TApiError;
+  return typeof statusCode === 'number' ? statusCode : undefined;
+};
+
 const joinMessages = (messages: unknown[]): string =>
   messages
     .filter((item): item is string => typeof item === 'string')

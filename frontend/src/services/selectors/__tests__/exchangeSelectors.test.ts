@@ -34,6 +34,7 @@ const mockState: RootState = {
       userId: '',
     },
     error: undefined,
+    emailConflictError: undefined,
     loading: false,
   },
   catalog: { users: [], loading: false, error: null, searchQuery: '' },

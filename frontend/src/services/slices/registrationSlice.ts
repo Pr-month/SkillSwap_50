@@ -3,7 +3,7 @@ import type { TRegisterResponse, TRegisterUserData } from '@/api/skillSwapApi';
 import { SkillCategory, SkillSubcategory } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
 import { setCookie } from '@/shared/utils/cookies';
-import { getErrorMessage } from '@/shared/utils/errorMessage';
+import { getErrorMessage, getErrorStatus } from '@/shared/utils/errorMessage';
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 export type TFullRegistrationData = TStepOneData & TStepTwoData & TStepThreeData;
@@ -40,6 +40,7 @@ type RegistrationState = {
   stepTwoData: TStepTwoData;
   stepThreeData: TStepThreeData;
   error: string | undefined;
+  emailConflictError: string | undefined;
   loading: boolean;
 };
 
@@ -69,6 +70,7 @@ const initialState: RegistrationState = {
     userId: undefined,
   },
   error: undefined,
+  emailConflictError: undefined,
   loading: false,
 };
 
@@ -198,19 +200,29 @@ const registrationSlice = createSlice({
     resetStepThreeData: state => {
       state.stepThreeData = initialState.stepThreeData;
     },
+    clearEmailConflictError: state => {
+      state.emailConflictError = undefined;
+    },
   },
   extraReducers: builder => {
     builder
       .addCase(registerUser.pending, state => {
         state.loading = true;
         state.error = undefined;
+        state.emailConflictError = undefined;
       })
       .addCase(registerUser.fulfilled, () => {
         return initialState;
       })
       .addCase(registerUser.rejected, (state, action) => {
+        const error = action.payload ?? action.error;
+
         state.loading = false;
-        state.error = getErrorMessage(action.payload ?? action.error.message);
+        state.error = getErrorMessage(error);
+
+        if (getErrorStatus(error) === 409) {
+          state.emailConflictError = state.error;
+        }
       });
   },
 });
@@ -222,6 +234,7 @@ export const {
   resetStepOneData,
   resetStepTwoData,
   resetStepThreeData,
+  clearEmailConflictError,
 } = registrationSlice.actions;
 
 export const registrationReducer = registrationSlice.reducer;

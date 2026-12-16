@@ -1,6 +1,8 @@
 import { ProposalPreviewModal } from '@/features/auth/proposalPreviewModal/proposalPreviewModal';
 import { registerUser } from '@/services/slices/registrationSlice';
+import { stepActions } from '@/services/slices/stepSlice';
 import { useDispatch, useSelector } from '@/services/store/store';
+import { getErrorStatus } from '@/shared/utils/errorMessage';
 import { TeachableSkill } from '@/widgets/skillCard/skillCard';
 import { FC } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -36,9 +38,13 @@ const RegisterPreviewPage: FC = () => {
       navigate('/register/success', {
         state: { background: location },
       });
-    } catch {
-      // Ошибку регистрации обрабатываем на форме, чтобы не уводить пользователя
-      // с заполненных шагов.
+    } catch (error) {
+      // Занятый email — единственная ошибка, при которой возвращаем пользователя
+      // к первому шагу. Остальные данные регистрации при этом сохраняются.
+      if (getErrorStatus(error) === 409) {
+        dispatch(stepActions.goToStep(0));
+        navigate('/register');
+      }
     }
   };
 

@@ -32,6 +32,7 @@ const mockState: RootState = {
       userId: undefined,
     },
     error: undefined,
+    emailConflictError: undefined,
     loading: false,
   },
   catalog: { users: [], loading: false, error: null, searchQuery: '' },

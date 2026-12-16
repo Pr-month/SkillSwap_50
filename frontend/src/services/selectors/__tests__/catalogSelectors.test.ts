@@ -28,6 +28,7 @@ describe('catalogSelectors', () => {
         userId: '',
       },
       error: undefined,
+      emailConflictError: undefined,
       loading: false,
     },
     catalog: {

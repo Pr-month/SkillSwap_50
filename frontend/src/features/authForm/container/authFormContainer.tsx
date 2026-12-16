@@ -1,10 +1,13 @@
 import { PAGE_TEXTS } from '@/features/authForm/ui/authForm';
 import { AuthFormUI } from '@/features/authForm/ui/authFormUI';
 import { useCallback, useEffect, useState } from 'react';
-import { useDispatch } from '@/services/store/store';
+import { useDispatch, useSelector } from '@/services/store/store';
 import { stepActions } from '@/services/slices/stepSlice';
 import { loginUser } from '@/services/thunk/authUser';
-import { updateStepOneData } from '@/services/slices/registrationSlice';
+import {
+  clearEmailConflictError,
+  updateStepOneData,
+} from '@/services/slices/registrationSlice';
 import { getErrorMessage } from '@/shared/utils/errorMessage';
 import { PASSWORD_MIN_LENGTH, validateEmail, validatePassword } from '../validation';
 
@@ -12,9 +15,11 @@ const INVALID_CREDENTIALS_TEXT =
   'Email или пароль введён неверно. Пожалуйста проверьте правильность введённых данных';
 
 export const AuthFormContainer = ({ isFirstStage = true }) => {
+  const stepOneData = useSelector(state => state.register.stepOneData);
+  const emailConflictError = useSelector(state => state.register.emailConflictError);
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(isFirstStage ? (stepOneData.email ?? '') : '');
+  const [password, setPassword] = useState(isFirstStage ? (stepOneData.password ?? '') : '');
   const [serverError, setServerError] = useState('');
   const [errors, setErrors] = useState({
     email: '',
@@ -96,6 +101,9 @@ export const AuthFormContainer = ({ isFirstStage = true }) => {
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEmail(e.target.value);
     setServerError('');
+    if (isFirstStage) {
+      dispatch(clearEmailConflictError());
+    }
   };
 
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,6 +128,7 @@ export const AuthFormContainer = ({ isFirstStage = true }) => {
       password={password}
       errors={{
         ...errors,
+        email: errors.email || (isFirstStage ? (emailConflictError ?? '') : ''),
         form: errors.form || serverError,
       }}
       handleSubmit={handleSubmit}

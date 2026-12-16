@@ -4,6 +4,11 @@ import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { loginUserApi } from '@/api/skillSwapApi';
 import { stepActions } from '@/services/slices/stepSlice';
+import {
+  registerUser,
+  updateStepOneData,
+  updateStepTwoData,
+} from '@/services/slices/registrationSlice';
 import { rootReducer } from '@/services/store/store';
 import { AuthFormContainer } from './authFormContainer';
 
@@ -93,9 +98,7 @@ describe('AuthFormContainer', () => {
 
     fireEvent.submit(form);
 
-    expect(
-      await screen.findByText('Поле Email обязательно для заполнения'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Поле Email обязательно для заполнения')).toBeInTheDocument();
     expect(screen.getByText('Поле Пароль обязательно для заполнения')).toBeInTheDocument();
     expect(store.getState().step.currentStep).toBe(0);
     expect(store.getState().register.stepOneData).toEqual({
@@ -148,6 +151,70 @@ describe('AuthFormContainer', () => {
     renderLoginForm();
 
     expect(await screen.findByText('Неверный email или пароль')).toBeInTheDocument();
+  });
+
+  test('показывает ошибку занятого email и сохраняет остальные заполненные поля', () => {
+    const store = createStore();
+    store.dispatch(updateStepOneData({ email: 'taken@example.com', password: 'password123' }));
+    store.dispatch(updateStepTwoData({ name: 'Анна', city: 'Казань', cityId: 42 }));
+    store.dispatch({
+      type: registerUser.rejected.type,
+      payload: {
+        statusCode: 409,
+        message: 'Пользователь с таким email уже существует',
+      },
+      error: { message: 'Rejected' },
+    });
+
+    render(
+      <Provider store={store}>
+        <AuthFormContainer isFirstStage={true} />
+      </Provider>,
+    );
+
+    expect(screen.getByLabelText('Email')).toHaveValue('taken@example.com');
+    expect(screen.getByLabelText('Пароль')).toHaveValue('password123');
+    expect(screen.getByText('Пользователь с таким email уже существует')).toBeInTheDocument();
+    expect(store.getState().register.stepTwoData).toEqual({
+      name: 'Анна',
+      birthdate: undefined,
+      gender: undefined,
+      city: 'Казань',
+      cityId: 42,
+      categories: undefined,
+      subcategories: undefined,
+      avatar: undefined,
+    });
+  });
+
+  test('очищает ошибку занятого email, когда пользователь меняет email', async () => {
+    const store = createStore();
+    store.dispatch(updateStepOneData({ email: 'taken@example.com', password: 'password123' }));
+    store.dispatch({
+      type: registerUser.rejected.type,
+      payload: {
+        statusCode: 409,
+        message: 'Пользователь с таким email уже существует',
+      },
+      error: { message: 'Rejected' },
+    });
+
+    render(
+      <Provider store={store}>
+        <AuthFormContainer isFirstStage={true} />
+      </Provider>,
+    );
+
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'free@example.com' },
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Пользователь с таким email уже существует'),
+      ).not.toBeInTheDocument();
+    });
+    expect(store.getState().register.emailConflictError).toBeUndefined();
   });
 
   test('показывает все сообщения валидации, если message пришёл массивом', async () => {

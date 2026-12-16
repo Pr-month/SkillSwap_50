@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { getErrorMessage } from '../errorMessage';
+import { getErrorMessage, getErrorStatus } from '../errorMessage';
 
 describe('getErrorMessage', () => {
   test('возвращает строку из message', () => {
@@ -30,5 +30,17 @@ describe('getErrorMessage', () => {
       'Ошибка при отправке формы',
     );
     expect(getErrorMessage(null, 'Ошибка при отправке формы')).toBe('Ошибка при отправке формы');
+  });
+});
+
+describe('getErrorStatus', () => {
+  test('возвращает статус из ответа бэкенда', () => {
+    expect(getErrorStatus({ statusCode: 409, message: 'Email занят' })).toBe(409);
+  });
+
+  test('возвращает undefined, если статуса нет', () => {
+    expect(getErrorStatus(new Error('Ошибка сети'))).toBeUndefined();
+    expect(getErrorStatus(null)).toBeUndefined();
+    expect(getErrorStatus('Ошибка')).toBeUndefined();
   });
 });
