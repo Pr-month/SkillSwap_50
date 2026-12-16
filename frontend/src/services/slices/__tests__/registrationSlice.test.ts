@@ -20,6 +20,7 @@ const initialState = {
     birthdate: undefined,
     gender: undefined,
     city: undefined,
+    cityId: undefined,
     categories: undefined,
     subcategories: undefined,
     avatar: undefined,
@@ -55,6 +56,13 @@ describe('тест слайса registrationSlice', () => {
     const newState = registrationReducer(state, action);
     expect(newState.stepTwoData.name).toBe('Иван');
     expect(newState.stepTwoData.gender).toBe('Мужской');
+  });
+
+  it('сохраняет название и id выбранного города', () => {
+    const action = updateStepTwoData({ city: 'Казань', cityId: 42 });
+    const newState = registrationReducer(state, action);
+    expect(newState.stepTwoData.city).toBe('Казань');
+    expect(newState.stepTwoData.cityId).toBe(42);
   });
 
   it('проверка обновления данных третьего шага регистрации', () => {

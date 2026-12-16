@@ -13,8 +13,10 @@ const initialState: SkillsState = {
   loading: false,
   error: undefined,
 };
-// СТАЛО
-export const getSkills = createAsyncThunk<Skill[]>('skills/getAll', async () => getSkillsApi());
+export const getSkills = createAsyncThunk<Skill[]>('skills/getAll', async () => {
+  const response = await getSkillsApi();
+  return Array.isArray(response) ? response : response.skills;
+});
 
 const skillsSlice = createSlice({
   name: 'skills',
