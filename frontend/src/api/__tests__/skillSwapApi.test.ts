@@ -8,6 +8,8 @@ import {
   logoutUserApi,
   registerUserApi,
   updateProfileApi,
+  uploadImageApi,
+  uploadImagesApi,
 } from '../skillSwapApi';
 import type { TUpdateProfileData } from '../skillSwapApi';
 import { SESSION_EXPIRED_EVENT } from '@/shared/utils/session';
@@ -389,5 +391,67 @@ describe('skillSwapApi', () => {
     await expect(
       loginUserApi({ email: 'anna@example.com', password: 'password123' }),
     ).rejects.toEqual(error);
+  });
+
+  test('загружает изображение на POST /files/upload через FormData с полем file', async () => {
+    document.cookie = 'accessToken=upload-token; path=/';
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ url: '/uploads/image.png' }), { status: 201 }),
+    );
+    const file = new File(['image'], 'skill.png', { type: 'image/png' });
+
+    await expect(uploadImageApi(file)).resolves.toEqual({ url: '/uploads/image.png' });
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/files/upload`);
+    expect(options.method).toBe('POST');
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer upload-token',
+    });
+    expect(options.headers).not.toHaveProperty('Content-Type');
+    expect(options.body).toBeInstanceOf(FormData);
+
+    const uploadedFile = (options.body as FormData).get('file') as File;
+    expect(uploadedFile).toBeInstanceOf(File);
+    expect(uploadedFile.name).toBe('skill.png');
+    expect(uploadedFile.type).toBe('image/png');
+  });
+
+  test('загружает несколько изображений по одному и сохраняет порядок url', async () => {
+    const files = [
+      new File(['first'], 'first.png', { type: 'image/png' }),
+      new File(['second'], 'second.jpg', { type: 'image/jpeg' }),
+      new File(['third'], 'third.png', { type: 'image/png' }),
+    ];
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ url: '/uploads/first.png' }), { status: 201 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ url: '/uploads/second.jpg' }), { status: 201 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ url: '/uploads/third.png' }), { status: 201 }),
+      );
+
+    await expect(uploadImagesApi(files)).resolves.toEqual([
+      '/uploads/first.png',
+      '/uploads/second.jpg',
+      '/uploads/third.png',
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const uploadedNames = fetchMock.mock.calls.map(
+      ([, options]) => ((options as RequestInit).body as FormData).get('file') as File,
+    );
+    expect(uploadedNames.map(file => file.name)).toEqual(['first.png', 'second.jpg', 'third.png']);
+  });
+
+  test('отклоняет загрузку, если сервер не вернул url изображения', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({}), { status: 201 }));
+
+    await expect(
+      uploadImagesApi([new File(['image'], 'skill.png', { type: 'image/png' })]),
+    ).rejects.toThrow('Сервер не вернул ссылку на загруженное изображение');
   });
 });

@@ -299,3 +299,34 @@ export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfi
     body: JSON.stringify(data),
   });
 };
+
+export type TUploadImageResponse = {
+  url: string;
+};
+
+export const uploadImageApi = (file: File): Promise<TUploadImageResponse> => {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  return requestWithAuth<TUploadImageResponse>(`${API_BASE_URL}/files/upload`, {
+    method: 'POST',
+    body: formData,
+  });
+};
+
+/**
+ * Загружает изображения по одному и возвращает их url в порядке выбора.
+ */
+export const uploadImagesApi = async (files: File[]): Promise<string[]> => {
+  const urls: string[] = [];
+
+  for (const file of files) {
+    const { url } = await uploadImageApi(file);
+    if (!url) {
+      throw new Error('Сервер не вернул ссылку на загруженное изображение');
+    }
+    urls.push(url);
+  }
+
+  return urls;
+};

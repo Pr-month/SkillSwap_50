@@ -1,12 +1,18 @@
-import { registerUserApi } from '@/api/skillSwapApi';
+import { registerUserApi, uploadImagesApi } from '@/api/skillSwapApi';
 import type { TRegisterResponse, TRegisterUserData } from '@/api/skillSwapApi';
 import { SkillCategory, SkillSubcategory } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
 import { setCookie } from '@/shared/utils/cookies';
 import { getErrorMessage, getErrorStatus } from '@/shared/utils/errorMessage';
+import { dataUrlsToFiles } from '@/shared/utils/imageFile';
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 export type TFullRegistrationData = TStepOneData & TStepTwoData & TStepThreeData;
+
+export type TRegisterUserResult = TRegisterResponse & {
+  skillImages: string[];
+  skillImagesError?: string;
+};
 
 export type TStepOneData = {
   email: string | undefined;
@@ -147,7 +153,29 @@ export const mapRegisteredUserToUser = (
   } as unknown as User;
 };
 
-export const registerUser = createAsyncThunk<TRegisterResponse, TFullRegistrationData>(
+/**
+ * Загружает картинки навыка после того, как регистрация уже создала аккаунт
+ * и сохранила токены. Ошибка загрузки не отменяет регистрацию: её можно
+ * обработать отдельно, как и ошибку создания навыка.
+ */
+const uploadRegistrationImages = async (
+  images: string[] | undefined,
+): Promise<Pick<TRegisterUserResult, 'skillImages' | 'skillImagesError'>> => {
+  if (!images?.length) {
+    return { skillImages: [] };
+  }
+
+  try {
+    return { skillImages: await uploadImagesApi(dataUrlsToFiles(images)) };
+  } catch (error) {
+    return {
+      skillImages: [],
+      skillImagesError: getErrorMessage(error, 'Не удалось загрузить изображения навыка'),
+    };
+  }
+};
+
+export const registerUser = createAsyncThunk<TRegisterUserResult, TFullRegistrationData>(
   'registration/submit',
   async (data, { rejectWithValue }) => {
     try {
@@ -156,7 +184,9 @@ export const registerUser = createAsyncThunk<TRegisterResponse, TFullRegistratio
       setCookie('accessToken', response.accessToken);
       localStorage.setItem('refreshToken', response.refreshToken);
 
-      return response;
+      const imagesResult = await uploadRegistrationImages(data.images);
+
+      return { ...response, ...imagesResult };
     } catch (error) {
       return rejectWithValue(error);
     }

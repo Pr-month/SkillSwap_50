@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { registerUserApi } from '@/api/skillSwapApi';
+import { registerUserApi, uploadImagesApi } from '@/api/skillSwapApi';
 import { setCookie } from '@/shared/utils/cookies';
 import {
   getRegisterUserData,
@@ -9,6 +9,7 @@ import {
 
 vi.mock('@/api/skillSwapApi', () => ({
   registerUserApi: vi.fn(),
+  uploadImagesApi: vi.fn(),
 }));
 
 vi.mock('@/shared/utils/cookies', () => ({
@@ -30,7 +31,7 @@ const registrationData: TFullRegistrationData = {
   skillCategory: 'Бизнес и карьера',
   skillSubCategory: 'Продажи и переговоры',
   description: 'Научу продавать',
-  images: ['data:image/png;base64,skill'],
+  images: ['data:image/png;base64,aGVsbG8=', 'data:image/jpeg;base64,d29ybGQ='],
   customSkillId: 'custom-skill-id',
   subcategoryId: 'subcategory-id',
   userId: 'user-id',
@@ -79,6 +80,10 @@ describe('registerUser', () => {
       accessToken: 'access-token',
       refreshToken: 'refresh-token',
     });
+    (uploadImagesApi as ReturnType<typeof vi.fn>).mockResolvedValue([
+      '/uploads/first.png',
+      '/uploads/second.jpg',
+    ]);
 
     const result = await registerUser(registrationData)(vi.fn(), () => ({}), undefined);
 
@@ -92,13 +97,64 @@ describe('registerUser', () => {
       cityId: 42,
       gender: 'FEMALE',
     });
+    expect(uploadImagesApi).toHaveBeenCalledWith([
+      expect.objectContaining({ name: 'skill-image-1.png', type: 'image/png' }),
+      expect.objectContaining({ name: 'skill-image-2.jpg', type: 'image/jpeg' }),
+    ]);
     expect(setCookie).toHaveBeenCalledWith('accessToken', 'access-token');
     expect(localStorage.getItem('refreshToken')).toBe('refresh-token');
     expect(result.payload).toEqual({
       user: registeredUser,
       accessToken: 'access-token',
       refreshToken: 'refresh-token',
+      skillImages: ['/uploads/first.png', '/uploads/second.jpg'],
     });
+  });
+
+  it('загружает изображения только после сохранения токенов регистрации', async () => {
+    (registerUserApi as ReturnType<typeof vi.fn>).mockResolvedValue({
+      user: registeredUser,
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+    });
+    let refreshTokenAtUpload: string | null = null;
+    (uploadImagesApi as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      refreshTokenAtUpload = localStorage.getItem('refreshToken');
+      return ['/uploads/first.png', '/uploads/second.jpg'];
+    });
+
+    await registerUser(registrationData)(vi.fn(), () => ({}), undefined);
+
+    expect(setCookie).toHaveBeenCalledWith('accessToken', 'access-token');
+    expect(refreshTokenAtUpload).toBe('refresh-token');
+    expect((registerUserApi as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]).toBeLessThan(
+      (uploadImagesApi as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('не отменяет регистрацию, если изображения навыка не удалось загрузить', async () => {
+    (registerUserApi as ReturnType<typeof vi.fn>).mockResolvedValue({
+      user: registeredUser,
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+    });
+    (uploadImagesApi as ReturnType<typeof vi.fn>).mockRejectedValue({
+      statusCode: 500,
+      message: 'Не удалось сохранить изображение',
+    });
+
+    const result = await registerUser(registrationData)(vi.fn(), () => ({}), undefined);
+
+    expect(result.type).toBe(registerUser.fulfilled.type);
+    expect(result.payload).toEqual({
+      user: registeredUser,
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+      skillImages: [],
+      skillImagesError: 'Не удалось сохранить изображение',
+    });
+    expect(setCookie).toHaveBeenCalledWith('accessToken', 'access-token');
+    expect(localStorage.getItem('refreshToken')).toBe('refresh-token');
   });
 
   it('не сохраняет токены и пользователя при ошибке регистрации', async () => {
@@ -110,6 +166,7 @@ describe('registerUser', () => {
     expect(result.type).toBe(registerUser.rejected.type);
     expect(result.payload).toEqual(error);
     expect(setCookie).not.toHaveBeenCalled();
+    expect(uploadImagesApi).not.toHaveBeenCalled();
     expect(localStorage.getItem('refreshToken')).toBeNull();
   });
 });
