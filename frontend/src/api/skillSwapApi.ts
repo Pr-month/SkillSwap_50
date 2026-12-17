@@ -1,3 +1,4 @@
+import { Category } from '@/entities/category/model/types';
 import { Skill } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
 import { TServerResponse } from '@/shared/utils/api';
@@ -24,6 +25,12 @@ export const getSkillsApi = async () => {
   const res = await fetch(`/api/skills`);
   const checkedRes = await checkResponse<SkillResponse>(res);
   return assertSuccess(checkedRes, 'Не удалось получить навыки');
+};
+
+export const getCategoriesApi = async () => {
+  const res = await fetch(`/api/categories`);
+  const checkedRes = await checkResponse<Category[]>(res);
+  return checkedRes;
 };
 
 export const getUsersApi = async () => {
