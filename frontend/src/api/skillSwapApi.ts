@@ -79,3 +79,62 @@ export type ServerResponse<T> = {
   success: boolean;
   data: T;
 };
+
+export type IncomingRequest = {
+  id: number;
+  status: string;
+  sender?: { id: number; name: string };
+  offeredSkill?: { title: string };
+  requestedSkill?: { title: string };
+};
+
+const bearerHeaders = (json = false): HeadersInit => {
+  const token = getCookie('accessToken');
+  return {
+    ...(json ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+};
+
+const readErrorMessage = async (res: Response, fallback: string) => {
+  try {
+    const body: { message?: string | string[] } = await res.json();
+    if (Array.isArray(body.message)) return body.message.join('. ');
+    if (body.message) return body.message;
+  } catch {
+    return fallback;
+  }
+  return fallback;
+};
+
+export const getIncomingRequestsApi = async (): Promise<IncomingRequest[]> => {
+  const res = await fetch('/api/requests/incoming', { headers: bearerHeaders() });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, 'Не удалось загрузить входящие заявки'));
+  }
+  return res.json() as Promise<IncomingRequest[]>;
+};
+
+export const acceptRequestApi = async (id: number): Promise<void> => {
+  const res = await fetch(`/api/requests/${id}`, {
+    method: 'PATCH',
+    headers: bearerHeaders(true),
+    body: JSON.stringify({ status: 'accepted' }),
+  });
+
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, 'Не удалось принять заявку'));
+  }
+};
+
+export const rejectRequestApi = async (id: number): Promise<void> => {
+  const res = await fetch(`/api/requests/${id}`, {
+    method: 'PATCH',
+    headers: bearerHeaders(true),
+    body: JSON.stringify({ status: 'rejected' }),
+  });
+
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, 'Не удалось отклонить заявку'));
+  }
+};
