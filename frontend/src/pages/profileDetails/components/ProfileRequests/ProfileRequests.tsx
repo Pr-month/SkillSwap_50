@@ -1,6 +1,11 @@
 import { useDispatch } from '@/services/store/store';
 import { updateRequestStatus } from '@/services/slices/exchangeSlice';
-import { acceptRequestApi, getIncomingRequestsApi, IncomingRequest } from '@/api/skillSwapApi';
+import {
+  acceptRequestApi,
+  getIncomingRequestsApi,
+  IncomingRequest,
+  rejectRequestApi,
+} from '@/api/skillSwapApi';
 import { Button } from '@/shared/ui/button/button';
 import { useNavigate } from 'react-router-dom';
 import styles from './ProfileRequests.module.css';
@@ -12,7 +17,7 @@ export function ProfileRequests() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [requests, setRequests] = useState<IncomingRequest[]>([]);
-  const [acceptingId, setAcceptingId] = useState<number | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -37,7 +42,7 @@ export function ProfileRequests() {
 
   const acceptRequest = async (id: number) => {
     try {
-      setAcceptingId(id);
+      setBusyId(id);
       setError('');
       await acceptRequestApi(id);
       dispatch(updateRequestStatus({ id, status: 'accepted' }));
@@ -46,7 +51,22 @@ export function ProfileRequests() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось принять заявку');
     } finally {
-      setAcceptingId(null);
+      setBusyId(null);
+    }
+  };
+
+  const rejectRequest = async (id: number) => {
+    try {
+      setBusyId(id);
+      setError('');
+      await rejectRequestApi(id);
+      dispatch(updateRequestStatus({ id, status: 'rejected' }));
+      setRequests(current => current.filter(request => request.id !== id));
+      await loadIncoming();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось отклонить заявку');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -77,13 +97,22 @@ export function ProfileRequests() {
             {request.requestedSkill?.title ? ` на ${request.requestedSkill.title}` : ''}
           </p>
           {request.status === 'pending' && (
-            <Button
-              type="primary"
-              disabled={acceptingId === request.id}
-              onClick={() => acceptRequest(request.id)}
-            >
-              {acceptingId === request.id ? 'Принимаем...' : 'Принять'}
-            </Button>
+            <>
+              <Button
+                type="primary"
+                disabled={busyId === request.id}
+                onClick={() => acceptRequest(request.id)}
+              >
+                Принять
+              </Button>
+              <Button
+                type="secondary"
+                disabled={busyId === request.id}
+                onClick={() => rejectRequest(request.id)}
+              >
+                Отклонить
+              </Button>
+            </>
           )}
         </div>
       ))}

@@ -126,3 +126,15 @@ export const acceptRequestApi = async (id: number): Promise<void> => {
     throw new Error(await readErrorMessage(res, 'Не удалось принять заявку'));
   }
 };
+
+export const rejectRequestApi = async (id: number): Promise<void> => {
+  const res = await fetch(`/api/requests/${id}`, {
+    method: 'PATCH',
+    headers: bearerHeaders(true),
+    body: JSON.stringify({ status: 'rejected' }),
+  });
+
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, 'Не удалось отклонить заявку'));
+  }
+};
