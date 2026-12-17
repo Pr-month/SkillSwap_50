@@ -26,6 +26,40 @@ export const getSkillsApi = async () => {
   return assertSuccess(checkedRes, 'Не удалось получить навыки');
 };
 
+/** Фактический формат GET /skills в backend (отличается от справочника навыков). */
+export type CatalogSkill = {
+  id: number;
+  name: string;
+  description: string | null;
+  skillImages: string[] | null;
+  authorId: number;
+  likedByUserIds: string[] | null;
+};
+
+export type PaginatedCatalogSkills = {
+  skills: CatalogSkill[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+export const getCatalogSkillsApi = async (
+  offset: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<PaginatedCatalogSkills> => {
+  const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  const response = await fetch(`/api/skills?${params.toString()}`, { signal });
+  if (!response.ok) {
+    throw new Error(`Не удалось загрузить навыки (HTTP ${response.status})`);
+  }
+  const data: PaginatedCatalogSkills = await response.json();
+  if (!Array.isArray(data.skills) || !Number.isInteger(data.total) || data.total < 0) {
+    throw new Error('Некорректный ответ сервера при загрузке навыков');
+  }
+  return data;
+};
+
 export const getUsersApi = async () => {
   const res = await fetch(`/api/users/all`);
   const checkedRes = await checkResponse<UsersResponse>(res);
