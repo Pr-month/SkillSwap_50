@@ -1,9 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { usersData } from '@/shared/mocks/usersData';
+import { getCatalogSkillsApi, getUsersApi } from '@/api/skillSwapApi';
 import { User } from '@/entities/user/model/types';
-
-// Ключ для localStorage
-const LS_KEY = 'catalog_profiles';
 
 interface CatalogState {
   users: User[];
@@ -19,26 +16,50 @@ const initialState: CatalogState = {
   searchQuery: '',
 };
 
-const getCachedUsers = (): User[] | null => {
-  try {
-    const savedData = localStorage.getItem(LS_KEY);
-    return savedData ? JSON.parse(savedData) : null;
-  } catch (e) {
-    console.error('Ошибка чтения кэша профилей:', e);
-    return null;
-  }
-};
+// Адаптируем серверные данные к существующему формату карточек.
+export const fetchCatalog = createAsyncThunk<User[], void, { rejectValue: string }>(
+  'catalog/fetch',
+  async (_, { rejectWithValue }) => {
+    try {
+      const [skills, users] = await Promise.all([getCatalogSkillsApi(), getUsersApi()]);
+      const authors = new Map(users.map(user => [user.id, user]));
+      const cards: User[] = [];
 
-// Async Thunk - единственный источник правды для данных
-export const fetchCatalog = createAsyncThunk('catalog/fetch', async (_, { rejectWithValue }) => {
-  try {
-    const cachedUsers = getCachedUsers();
-    return cachedUsers || usersData;
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  } catch (error) {
-    return rejectWithValue('Ошибка загрузки профилей');
-  }
-});
+      for (const skill of skills) {
+        const author = authors.get(skill.authorId);
+        if (!author) continue;
+
+        cards.push({
+          _id: String(skill.id),
+          authorId: String(author.id),
+          name: author.name,
+          image: author.avatar ?? '',
+          city: author.city?.name ?? '',
+          gender: author.gender === 'MALE' ? 'male' : author.gender === 'FEMALE' ? 'female' : 'any',
+          age: author.age,
+          birthdayDate: '',
+          description: author.about ?? '',
+          createdAt: '',
+          likes: skill.likedByUserIds ?? [],
+          canTeach: {
+            customSkillId: String(skill.id),
+            name: skill.name,
+            image: skill.skillImages ?? [],
+            description: skill.description ?? '',
+            category: 'Остальные категории',
+            subcategory: '',
+            subcategoryId: '',
+          },
+          wantsToLearn: [],
+        });
+      }
+
+      return cards;
+    } catch {
+      return rejectWithValue('Ошибка загрузки профилей');
+    }
+  },
+);
 
 const catalogSlice = createSlice({
   name: 'catalog',
@@ -57,7 +78,6 @@ const catalogSlice = createSlice({
       .addCase(fetchCatalog.fulfilled, (state, action) => {
         state.users = action.payload;
         state.loading = false;
-        localStorage.setItem(LS_KEY, JSON.stringify(action.payload));
       })
       .addCase(fetchCatalog.rejected, (state, action) => {
         state.loading = false;

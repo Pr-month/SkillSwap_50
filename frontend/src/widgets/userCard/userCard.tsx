@@ -22,6 +22,8 @@ export const UserCard: React.FC<UserCardProps> = ({
   canTeach,
   wantsToLearn,
   _id,
+  authorId,
+  age,
   birthdayDate,
   description,
   showLike = true,
@@ -31,7 +33,7 @@ export const UserCard: React.FC<UserCardProps> = ({
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { hasSentRequest } = useExchange();
-  const alreadyRequested = hasSentRequest(_id);
+  const alreadyRequested = hasSentRequest(authorId ?? _id);
   const learnSkill = wantsToLearn.slice(0, 2);
   const moreSkills = wantsToLearn.length - learnSkill.length;
   const isLiked = useSelector(state => selectIsLiked(state, _id));
@@ -44,7 +46,14 @@ export const UserCard: React.FC<UserCardProps> = ({
     navigate(`/skill/${_id}`);
   };
 
-  const imageUrl = typeof image === 'string' ? image : undefined;
+  const imageUrl = typeof image === 'string' && image ? image : undefined;
+  const ageForm = typeof age === 'number' ? new Intl.PluralRules('ru').select(age) : 'other';
+  const ageUnit = ageForm === 'one' ? 'год' : ageForm === 'few' ? 'года' : 'лет';
+  const ageLabel = age === undefined
+    ? calculateAge(birthdayDate)
+    : age === null
+      ? 'возраст неизвестен'
+      : `${age} ${ageUnit}`;
 
   return (
     <div className={styles.cardContainer}>
@@ -60,7 +69,7 @@ export const UserCard: React.FC<UserCardProps> = ({
         )}
         <div className={styles.userInfo}>
           <p className={styles.userName}>{name}</p>
-          <p className={styles.userCityAndAge}>{`${city}, ${calculateAge(birthdayDate)}`}</p>
+          <p className={styles.userCityAndAge}>{[city, ageLabel].filter(Boolean).join(', ')}</p>
         </div>
       </div>
       <div className={styles.bodyCard}>
@@ -74,6 +83,7 @@ export const UserCard: React.FC<UserCardProps> = ({
         <div className={styles.teach}>
           <p className={styles.pointCard}>Хочет научиться:</p>
           <div className={styles.skills}>
+            {wantsToLearn.length === 0 && <span>Не указано</span>}
             {learnSkill &&
               learnSkill.map(skill => (
                 <Skill type={skill.category} key={skill.customSkillId}>

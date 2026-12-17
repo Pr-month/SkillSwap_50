@@ -4,6 +4,8 @@ import SkillCard, { TeachableSkill } from '@/widgets/skillCard/skillCard';
 import SameOffers from '@/widgets/sameOffers/sameOffers';
 import UserInfo from '@/widgets/userInfo/userInfo';
 import { usersData } from '@/shared/mocks/usersData';
+import { useSelector } from '@/services/store/store';
+import { selectCatalogItems, selectCatalogLoading } from '@/services/selectors/catalogSelectors';
 import styles from './skillPage.module.css';
 import { LoginRequiredModal } from '@/features/loginRequiredModal/loginRequiredModal';
 import { AlreadyProposedModal } from '@/features/alreadyProposedModal/alreadyProposedModal';
@@ -18,9 +20,11 @@ const SkillPage: React.FC = () => {
     }
   }, [id]);
 
+  const catalogUsers = useSelector(selectCatalogItems);
+  const loading = useSelector(selectCatalogLoading);
   const currentUser = useMemo(() => {
-    return usersData.find(user => user._id === id);
-  }, [id]);
+    return catalogUsers.find(user => user._id === id) ?? usersData.find(user => user._id === id);
+  }, [catalogUsers, id]);
 
   const isAuthenticated = true;
 
@@ -52,6 +56,7 @@ const SkillPage: React.FC = () => {
   if (!id) {
     return <div className={styles.error}>Неверный ID</div>;
   }
+  if (loading && !currentUser) return <div>Загрузка...</div>;
   if (!currentUser) {
     return <div className={styles.error}>Пользователь не найден</div>;
   }
@@ -75,12 +80,12 @@ const SkillPage: React.FC = () => {
           <UserInfo user={currentUser} />
           <SkillCard
             skill={teachableSkill}
-            ownerId={currentUser._id}
+            ownerId={currentUser.authorId ?? currentUser._id}
             ownerName={currentUser.name}
             onExchangeClick={handleExchangeProposal}
           />
         </div>
-        <SameOffers currentUser={currentUser} users={usersData} />
+        <SameOffers currentUser={currentUser} users={currentUser.authorId ? [] : usersData} />
       </div>
 
       {modalState !== 'none' && renderModal()}
