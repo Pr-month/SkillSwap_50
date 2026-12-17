@@ -26,6 +26,28 @@ export const getSkillsApi = async () => {
   return assertSuccess(checkedRes, 'Не удалось получить навыки');
 };
 
+export type CatalogSkill = {
+  id: number;
+  name: string;
+  description: string | null;
+  skillImages: string[] | null;
+  authorId: number;
+  likedByUserIds: string[] | null;
+};
+
+type SkillsPageResponse = {
+  skills: CatalogSkill[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+export const getSkillsPageApi = async (offset: number, limit: number, signal?: AbortSignal) => {
+  const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  const res = await fetch(`/api/skills?${params}`, { signal });
+  return checkResponse<SkillsPageResponse>(res);
+};
+
 export const getUsersApi = async () => {
   const res = await fetch(`/api/users/all`);
   const checkedRes = await checkResponse<UsersResponse>(res);
