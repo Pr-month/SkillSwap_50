@@ -18,6 +18,28 @@ services:
       retries: 10
       start_period: 10s
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - "${REDIS_PORT_HOST:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # SMTP-заглушка для локальной проверки писем: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
   backend:
     build:
       context: ./backend
@@ -27,6 +49,8 @@ services:
     init: true
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment:
       NODE_ENV: ${NODE_ENV:-development}
@@ -47,6 +71,22 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SEED_USERS_PASSWORD: ${SEED_USERS_PASSWORD:-}
+      QUEUE_ENABLED: ${QUEUE_ENABLED:-true}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      EMAIL_QUEUE_NAME: ${EMAIL_QUEUE_NAME:-email}
+      EMAIL_QUEUE_ATTEMPTS: ${EMAIL_QUEUE_ATTEMPTS:-3}
+      EMAIL_QUEUE_BACKOFF_MS: ${EMAIL_QUEUE_BACKOFF_MS:-1000}
+      EMAIL_QUEUE_CONCURRENCY: ${EMAIL_QUEUE_CONCURRENCY:-1}
+      MAIL_ENABLED: ${MAIL_ENABLED:-true}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_SECURE: ${MAIL_SECURE:-false}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: "${MAIL_FROM:-SkillSwap <no-reply@skillswap.local>}"
     ports:
       - "${PORT:-3000}:3000"
     volumes:
@@ -55,3 +95,4 @@ services:
 volumes:
   postgres_data:
   uploads_data:
+  redis_data:

@@ -1,16 +1,14 @@
-import { Logger } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { RequestService } from './request.service';
-import { RequestStatus } from './request.enums';
 import { Request } from './entities/request.entity';
 import { Skill } from '../skills/entities/skill.entity';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { MailService } from '../mail/mail.service';
+import { RequestService } from './request.service';
+import { RequestStatus } from './request.enums';
 
 describe('RequestService', () => {
-  let service: RequestService;
-
   const requestsRepository = {
     create: jest.fn(),
     save: jest.fn(),
@@ -20,140 +18,144 @@ describe('RequestService', () => {
   };
   const skillsRepository = { findOne: jest.fn() };
   const notificationsGateway = { notifyUser: jest.fn() };
-  const mailService = { sendUserNotification: jest.fn() };
-
-  const sender = { id: 1, name: 'Алиса', email: 'alice@example.com' };
-  const receiver = { id: 2, name: 'Боб', email: 'bob@example.com' };
-  const requestId = 10;
-
-  const fullRequest = {
-    id: requestId,
-    status: RequestStatus.PENDING,
-    isRead: false,
-    sender,
-    receiver,
-    offeredSkill: { id: 100, title: 'Гитара' },
-    requestedSkill: { id: 200, title: 'Английский' },
+  const mailService = {
+    sendNewRequestNotification: jest.fn(),
+    sendRequestStatusNotification: jest.fn(),
   };
-
-  const flushAsync = (): Promise<void> =>
-    new Promise<void>((resolve) => {
-      setImmediate(resolve);
-    });
+  let service: RequestService;
 
   beforeEach(async () => {
-    jest.resetAllMocks();
+    jest.clearAllMocks();
+    mailService.sendNewRequestNotification.mockResolvedValue('queued');
+    mailService.sendRequestStatusNotification.mockResolvedValue('queued');
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RequestService,
-        { provide: getRepositoryToken(Request), useValue: requestsRepository },
-        { provide: getRepositoryToken(Skill), useValue: skillsRepository },
-        { provide: NotificationsGateway, useValue: notificationsGateway },
+        {
+          provide: getRepositoryToken(Request),
+          useValue: requestsRepository,
+        },
+        {
+          provide: getRepositoryToken(Skill),
+          useValue: skillsRepository,
+        },
+        {
+          provide: NotificationsGateway,
+          useValue: notificationsGateway,
+        },
         { provide: MailService, useValue: mailService },
       ],
     }).compile();
 
-    service = module.get<RequestService>(RequestService);
+    service = module.get(RequestService);
   });
 
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
 
-  describe('create', () => {
-    beforeEach(() => {
-      skillsRepository.findOne
-        .mockResolvedValueOnce({ id: 100, title: 'Гитара', owner: sender })
-        .mockResolvedValueOnce({
-          id: 200,
-          title: 'Английский',
-          owner: receiver,
-        });
-      requestsRepository.create.mockReturnValue({ id: requestId });
-      requestsRepository.save.mockResolvedValue({ id: requestId });
-      requestsRepository.findOne.mockResolvedValue(fullRequest);
-      mailService.sendUserNotification.mockResolvedValue(undefined);
-    });
+  it('создаёт заявку, уведомляет получателя и ставит письмо в очередь', async () => {
+    const sender = {
+      id: 10,
+      name: 'Анна',
+      email: 'anna@example.com',
+    };
+    const receiver = {
+      id: 20,
+      name: 'Борис',
+      email: 'boris@example.com',
+    };
+    const offeredSkill = {
+      id: 1,
+      title: 'Гитара',
+      owner: sender,
+    };
+    const requestedSkill = {
+      id: 2,
+      title: 'Английский',
+      owner: receiver,
+    };
+    const savedRequest = {
+      id: 5,
+      sender,
+      receiver,
+      offeredSkill,
+      requestedSkill,
+      status: RequestStatus.PENDING,
+      isRead: false,
+    } as Request;
 
-    it('отправляет письмо получателю заявки', async () => {
-      await service.create(sender.id, {
-        offeredSkillId: 100,
-        requestedSkillId: 200,
-      });
-      await flushAsync();
+    skillsRepository.findOne
+      .mockResolvedValueOnce(offeredSkill)
+      .mockResolvedValueOnce(requestedSkill);
+    requestsRepository.create.mockReturnValue(savedRequest);
+    requestsRepository.save.mockResolvedValue(savedRequest);
+    requestsRepository.findOne.mockResolvedValue(savedRequest);
 
-      expect(mailService.sendUserNotification).toHaveBeenCalledWith(
-        receiver.email,
-        expect.objectContaining({ subject: 'Новая заявка на обмен навыками' }),
-      );
-    });
+    await expect(
+      service.create(10, { offeredSkillId: 1, requestedSkillId: 2 }),
+    ).resolves.toBe(savedRequest);
 
-    it('не ломает создание заявки, если письмо не отправилось', async () => {
-      const errorSpy = jest
-        .spyOn(Logger.prototype, 'error')
-        .mockImplementation();
-      mailService.sendUserNotification.mockRejectedValue(
-        new Error('SMTP is down'),
-      );
-
-      await expect(
-        service.create(sender.id, {
-          offeredSkillId: 100,
-          requestedSkillId: 200,
-        }),
-      ).resolves.toBeDefined();
-      await flushAsync();
-
-      expect(errorSpy).toHaveBeenCalledWith(
-        expect.stringContaining(`по заявке #${requestId}`),
-      );
-      expect(errorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('SMTP is down'),
-      );
-      errorSpy.mockRestore();
+    expect(requestsRepository.save).toHaveBeenCalledTimes(1);
+    expect(notificationsGateway.notifyUser).toHaveBeenCalledWith(
+      receiver.id,
+      'notificateNewRequest',
+      expect.objectContaining({ requestId: savedRequest.id }),
+    );
+    expect(mailService.sendNewRequestNotification).toHaveBeenCalledWith({
+      requestId: 5,
+      receiver,
+      senderName: 'Анна',
+      offeredSkillTitle: 'Гитара',
+      requestedSkillTitle: 'Английский',
     });
   });
 
-  describe('updateStatus', () => {
-    beforeEach(() => {
-      requestsRepository.findOne.mockResolvedValue({ ...fullRequest });
-      requestsRepository.save.mockImplementation((request: Request) =>
-        Promise.resolve(request),
-      );
-      mailService.sendUserNotification.mockResolvedValue(undefined);
+  it('при принятии заявки уведомляет отправителя и ставит письмо в очередь', async () => {
+    const request = {
+      id: 5,
+      sender: { id: 10, name: 'Анна', email: 'anna@example.com' },
+      receiver: { id: 20, name: 'Борис', email: 'boris@example.com' },
+      offeredSkill: { title: 'Гитара' },
+      requestedSkill: { title: 'Английский' },
+      status: RequestStatus.PENDING,
+      isRead: false,
+    } as Request;
+    requestsRepository.findOne.mockResolvedValue(request);
+    requestsRepository.save.mockImplementation((entity: Request) =>
+      Promise.resolve(entity),
+    );
+
+    const result = await service.updateStatus(20, 5, RequestStatus.ACCEPTED);
+
+    expect(result.status).toBe(RequestStatus.ACCEPTED);
+    expect(result.isRead).toBe(true);
+    expect(notificationsGateway.notifyUser).toHaveBeenCalledWith(
+      10,
+      'notificateRequestAccepted',
+      expect.objectContaining({ requestId: 5 }),
+    );
+    expect(mailService.sendRequestStatusNotification).toHaveBeenCalledWith({
+      requestId: 5,
+      sender: request.sender,
+      receiverName: 'Борис',
+      status: 'accepted',
+      offeredSkillTitle: 'Гитара',
+      requestedSkillTitle: 'Английский',
+    });
+  });
+
+  it('запрещает менять чужую входящую заявку', async () => {
+    requestsRepository.findOne.mockResolvedValue({
+      id: 5,
+      receiver: { id: 20 },
+      status: RequestStatus.PENDING,
     });
 
-    it('отправляет письмо отправителю при принятии заявки', async () => {
-      await service.updateStatus(
-        receiver.id,
-        requestId,
-        RequestStatus.ACCEPTED,
-      );
-      await flushAsync();
-
-      expect(mailService.sendUserNotification).toHaveBeenCalledWith(
-        sender.email,
-        expect.objectContaining({
-          subject: 'Заявка на обмен принята',
-        }),
-      );
-    });
-
-    it('отправляет письмо отправителю при отклонении заявки', async () => {
-      await service.updateStatus(
-        receiver.id,
-        requestId,
-        RequestStatus.REJECTED,
-      );
-      await flushAsync();
-
-      expect(mailService.sendUserNotification).toHaveBeenCalledWith(
-        sender.email,
-        expect.objectContaining({
-          subject: 'Заявка на обмен отклонена',
-        }),
-      );
-    });
+    await expect(
+      service.updateStatus(99, 5, RequestStatus.REJECTED),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(requestsRepository.save).not.toHaveBeenCalled();
   });
 });

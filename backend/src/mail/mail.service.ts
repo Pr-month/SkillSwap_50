@@ -1,94 +1,109 @@
-import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import type { Transporter } from 'nodemailer';
-import { MAIL_OPTIONS, MAIL_TRANSPORTER } from './mail.constants';
+import { Injectable, Logger } from '@nestjs/common';
+import { EmailQueueService } from './email-queue.service';
+import { MailDeliveryService } from './mail-delivery.service';
 import type {
-  MailDeliveryOptions,
+  EnqueueEmailOptions,
   MailNotificationPayload,
+  NewRequestEmail,
+  RegistrationEmailUser,
+  RequestStatusEmail,
 } from './mail.types';
 
-/** Сколько ждём ответа SMTP при проверке на старте. */
-const VERIFY_TIMEOUT_MS = 5000;
-
+/**
+ * Фасад почтовых уведомлений. Сначала пытается поставить письмо в BullMQ,
+ * а если очередь выключена или Redis недоступен — отправляет письмо напрямую.
+ * Благодаря этому регистрация и заявки не падают из-за почтовой инфраструктуры.
+ */
 @Injectable()
-export class MailService implements OnModuleInit {
+export class MailService {
   private readonly logger = new Logger(MailService.name);
 
   constructor(
-    @Inject(MAIL_TRANSPORTER)
-    private readonly transporter: Transporter,
-    @Inject(MAIL_OPTIONS)
-    private readonly options: MailDeliveryOptions,
+    private readonly queue: EmailQueueService,
+    private readonly delivery: MailDeliveryService,
   ) {}
 
-  /**
-   * Проверяет SMTP-соединение при старте, если отправка включена.
-   * Ошибка проверки не роняет приложение: письма продолжат пытаться
-   * отправляться, а причина попадёт в лог.
-   */
-  async onModuleInit(): Promise<void> {
-    if (!this.options.enabled) {
-      this.logger.debug(
-        'Отправка писем выключена (MAIL_ENABLED=false), SMTP не проверяем',
-      );
-      return;
-    }
-
-    try {
-      await this.verifyConnection();
-      this.logger.log('SMTP-соединение проверено, письма можно отправлять');
-    } catch (error) {
-      this.logger.error(
-        `Не удалось проверить SMTP-соединение: ${MailService.errorMessage(error)}. Приложение продолжит работу.`,
-      );
-    }
-  }
-
-  /**
-   * Отправляет пользователю письмо с готовыми темой и текстом.
-   * Если отправка выключена (MAIL_ENABLED=false), письмо только логируется.
-   * Ошибки SMTP пробрасываются вызывающему коду.
-   */
   async sendUserNotification(
-    email: string,
+    to: string,
     payload: MailNotificationPayload,
-  ): Promise<void> {
-    if (!this.options.enabled) {
-      this.logger.debug(
-        `Отправка писем выключена (MAIL_ENABLED=false), пропускаем "${payload.subject}"`,
-      );
-      return;
-    }
-
-    await this.transporter.sendMail({
-      from: this.options.from,
-      to: email,
-      subject: payload.subject,
-      text: payload.message,
-    });
-  }
-
-  private async verifyConnection(): Promise<void> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    try {
-      await Promise.race([
-        this.transporter.verify(),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () =>
-              reject(new Error(`SMTP не ответил за ${VERIFY_TIMEOUT_MS} мс`)),
-            VERIFY_TIMEOUT_MS,
-          );
-        }),
-      ]);
-    } finally {
-      if (timer !== undefined) {
-        clearTimeout(timer);
+    options: EnqueueEmailOptions = {},
+  ): Promise<'queued' | 'sent-direct'> {
+    if (this.queue.enabled) {
+      try {
+        await this.queue.enqueue({ to, ...payload }, options);
+        return 'queued';
+      } catch (error) {
+        this.logger.error(
+          `Не удалось поставить письмо в очередь, отправляю напрямую: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
       }
     }
+
+    await this.delivery.send(to, payload);
+    return 'sent-direct';
   }
 
-  private static errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+  /** Письмо-подтверждение успешной регистрации. */
+  sendRegistrationConfirmation(user: RegistrationEmailUser) {
+    return this.sendUserNotification(
+      user.email,
+      {
+        subject: 'Добро пожаловать в SkillSwap',
+        text: [
+          `Здравствуйте, ${user.name}!`,
+          'Ваша регистрация на платформе SkillSwap успешно подтверждена.',
+          'Теперь вы можете добавить навыки, которым готовы научить, и навыки, которым хотите научиться.',
+          'Найти пару для обмена навыками можно в разделе заявок.',
+        ].join('\n\n'),
+      },
+      { jobId: `registration-confirmation-${user.id}` },
+    );
+  }
+
+  /** Письмо получателю о новой входящей заявке. */
+  sendNewRequestNotification(data: NewRequestEmail) {
+    return this.sendUserNotification(
+      data.receiver.email,
+      {
+        subject: 'Новая заявка на обмен навыками',
+        text: [
+          `Здравствуйте, ${data.receiver.name}!`,
+          `Пользователь ${data.senderName} отправил вам заявку на обмен навыками.`,
+          `Предлагаемый навык: «${data.offeredSkillTitle}».`,
+          `Желаемый навык: «${data.requestedSkillTitle}».`,
+          `Номер заявки: #${data.requestId}.`,
+          'Ответить на заявку можно в личном кабинете SkillSwap.',
+        ].join('\n\n'),
+      },
+      { jobId: `request-${data.requestId}-new` },
+    );
+  }
+
+  /** Письмо отправителю о том, что заявку приняли или отклонили. */
+  sendRequestStatusNotification(data: RequestStatusEmail) {
+    const accepted = data.status === 'accepted';
+    return this.sendUserNotification(
+      data.sender.email,
+      {
+        subject: accepted
+          ? 'Заявка на обмен принята'
+          : 'Заявка на обмен отклонена',
+        text: [
+          `Здравствуйте, ${data.sender.name}!`,
+          accepted
+            ? `Пользователь ${data.receiverName} принял вашу заявку на обмен навыками.`
+            : `Пользователь ${data.receiverName} отклонил вашу заявку на обмен навыками.`,
+          `Вы предлагали: «${data.offeredSkillTitle}».`,
+          `Вы хотели получить: «${data.requestedSkillTitle}».`,
+          `Номер заявки: #${data.requestId}.`,
+          accepted
+            ? 'Свяжитесь с пользователем, чтобы договориться о занятии.'
+            : 'Вы можете отправить заявку другому пользователю.',
+        ].join('\n\n'),
+      },
+      { jobId: `request-${data.requestId}-${data.status}` },
+    );
   }
 }

@@ -1,26 +1,33 @@
 import { mailConfig } from './mail.config';
 
+const MANAGED_KEYS = [
+  'MAIL_ENABLED',
+  'MAIL_HOST',
+  'MAIL_PORT',
+  'MAIL_SECURE',
+  'MAIL_USER',
+  'MAIL_PASSWORD',
+  'MAIL_FROM',
+] as const;
+
 describe('mailConfig', () => {
-  const mailEnvKeys = [
-    'MAIL_ENABLED',
-    'MAIL_HOST',
-    'MAIL_PORT',
-    'MAIL_SECURE',
-    'MAIL_USER',
-    'MAIL_PASSWORD',
-    'MAIL_FROM',
-  ];
-  const originalEnv = { ...process.env };
+  const original = new Map<string, string | undefined>();
+
+  beforeAll(() => {
+    for (const key of MANAGED_KEYS) {
+      original.set(key, process.env[key]);
+    }
+  });
 
   beforeEach(() => {
-    for (const key of mailEnvKeys) {
+    for (const key of MANAGED_KEYS) {
       delete process.env[key];
     }
   });
 
   afterAll(() => {
-    for (const key of mailEnvKeys) {
-      const value = originalEnv[key];
+    for (const key of MANAGED_KEYS) {
+      const value = original.get(key);
       if (value === undefined) {
         delete process.env[key];
       } else {
@@ -29,49 +36,49 @@ describe('mailConfig', () => {
     }
   });
 
-  it('возвращает значения по умолчанию', () => {
+  it('по умолчанию выключен и использует SMTP-заглушку', () => {
     const config = mailConfig();
 
-    expect(config.enabled).toBe(false);
-    expect(config.transport).toEqual({
+    expect(config).toEqual({
+      enabled: false,
       host: 'smtp.example.com',
       port: 465,
       secure: true,
       auth: { user: '', pass: '' },
-    });
-    expect(config.defaults).toEqual({
       from: '"No Reply" <noreply@example.com>',
     });
   });
 
-  it('читает настройки из переменных окружения', () => {
+  it('читает настройки SMTP из окружения', () => {
     process.env.MAIL_ENABLED = 'true';
-    process.env.MAIL_HOST = 'smtp.yandex.ru';
-    process.env.MAIL_PORT = '587';
-    process.env.MAIL_USER = 'robot@skillswap.ru';
+    process.env.MAIL_HOST = '127.0.0.1';
+    process.env.MAIL_PORT = '1025';
+    process.env.MAIL_SECURE = 'false';
+    process.env.MAIL_USER = 'robot';
     process.env.MAIL_PASSWORD = 'secret';
-    process.env.MAIL_FROM = 'SkillSwap <robot@skillswap.ru>';
+    process.env.MAIL_FROM = 'SkillSwap <no-reply@example.com>';
 
-    const config = mailConfig();
-
-    expect(config.enabled).toBe(true);
-    expect(config.transport).toEqual({
-      host: 'smtp.yandex.ru',
-      port: 587,
+    expect(mailConfig()).toEqual({
+      enabled: true,
+      host: '127.0.0.1',
+      port: 1025,
       secure: false,
-      auth: { user: 'robot@skillswap.ru', pass: 'secret' },
-    });
-    expect(config.defaults).toEqual({
-      from: 'SkillSwap <robot@skillswap.ru>',
+      auth: { user: 'robot', pass: 'secret' },
+      from: 'SkillSwap <no-reply@example.com>',
     });
   });
 
-  it('MAIL_SECURE переопределяет secure, вычисленный по порту', () => {
+  it('включает SSL для порта 465 и отключает для 587', () => {
+    process.env.MAIL_PORT = '465';
+    expect(mailConfig().secure).toBe(true);
+
     process.env.MAIL_PORT = '587';
-    process.env.MAIL_SECURE = 'true';
+    expect(mailConfig().secure).toBe(false);
+  });
 
-    const config = mailConfig();
+  it('подставляет значения по умолчанию при некорректном порте', () => {
+    process.env.MAIL_PORT = '70000';
 
-    expect(config.transport).toMatchObject({ port: 587, secure: true });
+    expect(mailConfig().port).toBe(465);
   });
 });

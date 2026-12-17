@@ -52,7 +52,8 @@ describe('Requests (e2e)', () => {
   let dataSource: DataSource;
   let httpServer: Server;
   const notifyUser = jest.fn();
-  const sendUserNotification = jest.fn();
+  const sendNewRequestNotification = jest.fn();
+  const sendRequestStatusNotification = jest.fn();
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -73,7 +74,13 @@ describe('Requests (e2e)', () => {
       providers: [
         RequestService,
         { provide: NotificationsGateway, useValue: { notifyUser } },
-        { provide: MailService, useValue: { sendUserNotification } },
+        {
+          provide: MailService,
+          useValue: {
+            sendNewRequestNotification,
+            sendRequestStatusNotification,
+          },
+        },
       ],
     })
       .overrideGuard(AccessTokenGuard)
@@ -121,7 +128,8 @@ describe('Requests (e2e)', () => {
       'TRUNCATE TABLE "requests", "skills", "categories", "users" RESTART IDENTITY CASCADE',
     );
     notifyUser.mockClear();
-    sendUserNotification.mockClear();
+    sendNewRequestNotification.mockClear();
+    sendRequestStatusNotification.mockClear();
   });
 
   async function seedTwoUsersWithSkills() {
@@ -178,9 +186,11 @@ describe('Requests (e2e)', () => {
         'notificateNewRequest',
         expect.objectContaining({ requestId: body.id }),
       );
-      expect(sendUserNotification).toHaveBeenCalledWith(
-        userB.email,
-        expect.objectContaining({ subject: 'Новая заявка на обмен навыками' }),
+      expect(sendNewRequestNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: body.id,
+          receiver: expect.objectContaining({ email: userB.email }) as unknown,
+        }),
       );
     });
 
@@ -380,9 +390,12 @@ describe('Requests (e2e)', () => {
         'notificateRequestAccepted',
         expect.objectContaining({ requestId: req.id }),
       );
-      expect(sendUserNotification).toHaveBeenCalledWith(
-        userA.email,
-        expect.objectContaining({ subject: 'Заявка на обмен принята' }),
+      expect(sendRequestStatusNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: req.id,
+          sender: expect.objectContaining({ email: userA.email }) as unknown,
+          status: 'accepted',
+        }),
       );
     });
 
@@ -403,9 +416,12 @@ describe('Requests (e2e)', () => {
         'notificateRequestRejected',
         expect.objectContaining({ requestId: req.id }),
       );
-      expect(sendUserNotification).toHaveBeenCalledWith(
-        userA.email,
-        expect.objectContaining({ subject: 'Заявка на обмен отклонена' }),
+      expect(sendRequestStatusNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: req.id,
+          sender: expect.objectContaining({ email: userA.email }) as unknown,
+          status: 'rejected',
+        }),
       );
     });
 

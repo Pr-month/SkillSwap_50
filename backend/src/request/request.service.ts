@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -12,9 +13,9 @@ import { Skill } from '../skills/entities/skill.entity';
 import { CreateRequestDto } from './dto/create-request.dto';
 import { RequestStatus } from './request.enums';
 import { UserRole } from '../users/users.enums';
+import { User } from '../users/entities/user.entity';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { MailService } from '../mail/mail.service';
-import type { MailNotificationPayload } from '../mail/mail.types';
 
 @Injectable()
 export class RequestService {
@@ -26,7 +27,8 @@ export class RequestService {
     @InjectRepository(Skill)
     private readonly skillsRepository: Repository<Skill>,
     private readonly notificationsGateway: NotificationsGateway,
-    private readonly mailService: MailService,
+    @Optional()
+    private readonly mailService?: MailService,
   ) {}
 
   async create(userId: number, dto: CreateRequestDto): Promise<Request> {
@@ -84,28 +86,22 @@ export class RequestService {
       },
     });
 
-    const senderName = fullRequest?.sender?.name ?? 'пользователя';
-
     this.notificationsGateway.notifyUser(receiver.id, 'notificateNewRequest', {
       requestId: savedRequest.id,
       senderId: userId,
       senderName: fullRequest?.sender?.name ?? null,
       offeredSkillTitle: offeredSkill.title,
       requestedSkillTitle: requestedSkill.title,
-      message: `Поступила новая заявка от ${senderName}`,
+      message: `Поступила новая заявка от ${fullRequest?.sender?.name ?? 'пользователя'}`,
     });
 
-    void this.notifyByEmail(savedRequest.id, receiver.email, {
-      subject: 'Новая заявка на обмен навыками',
-      message: [
-        `Здравствуйте, ${receiver.name}!`,
-        `Пользователь ${senderName} отправил вам заявку на обмен навыками.`,
-        `Предлагаемый навык: «${offeredSkill.title}».`,
-        `Желаемый навык: «${requestedSkill.title}».`,
-        `Номер заявки: #${savedRequest.id}.`,
-        'Ответить на заявку можно в личном кабинете SkillSwap.',
-      ].join('\n\n'),
-    });
+    this.sendNewRequestEmail(
+      receiver,
+      fullRequest?.sender?.name ?? 'пользователя',
+      offeredSkill.title,
+      requestedSkill.title,
+      savedRequest.id,
+    );
 
     return fullRequest ?? savedRequest;
   }
@@ -217,18 +213,12 @@ export class RequestService {
           message: 'Ваша заявка принята',
         },
       );
-
-      void this.notifyByEmail(saved.id, request.sender.email, {
-        subject: 'Заявка на обмен принята',
-        message: [
-          `Здравствуйте, ${request.sender.name}!`,
-          `Пользователь ${request.receiver.name} принял вашу заявку на обмен навыками.`,
-          `Вы предлагали: «${request.offeredSkill.title}».`,
-          `Вы хотели получить: «${request.requestedSkill.title}».`,
-          `Номер заявки: #${saved.id}.`,
-          'Свяжитесь с пользователем, чтобы договориться о занятии.',
-        ].join('\n\n'),
-      });
+      this.sendRequestStatusEmail(
+        request,
+        status,
+        request.offeredSkill.title,
+        request.requestedSkill.title,
+      );
     } else if (status === RequestStatus.REJECTED) {
       this.notificationsGateway.notifyUser(
         request.sender.id,
@@ -241,39 +231,70 @@ export class RequestService {
           message: 'Ваша заявка отклонена',
         },
       );
-
-      void this.notifyByEmail(saved.id, request.sender.email, {
-        subject: 'Заявка на обмен отклонена',
-        message: [
-          `Здравствуйте, ${request.sender.name}!`,
-          `Пользователь ${request.receiver.name} отклонил вашу заявку на обмен навыками.`,
-          `Вы предлагали: «${request.offeredSkill.title}».`,
-          `Вы хотели получить: «${request.requestedSkill.title}».`,
-          `Номер заявки: #${saved.id}.`,
-          'Вы можете отправить заявку другому пользователю.',
-        ].join('\n\n'),
-      });
+      this.sendRequestStatusEmail(
+        request,
+        status,
+        request.offeredSkill.title,
+        request.requestedSkill.title,
+      );
     }
 
     return saved;
   }
 
-  /**
-   * Письмо не должно влиять на основной сценарий: ошибки SMTP только логируются.
-   */
-  private async notifyByEmail(
+  private sendNewRequestEmail(
+    receiver: User,
+    senderName: string,
+    offeredSkillTitle: string,
+    requestedSkillTitle: string,
     requestId: number,
-    email: string,
-    payload: MailNotificationPayload,
-  ): Promise<void> {
-    try {
-      await this.mailService.sendUserNotification(email, payload);
-    } catch (error) {
+  ): void {
+    if (!this.mailService) {
+      return;
+    }
+
+    void Promise.resolve(
+      this.mailService.sendNewRequestNotification({
+        requestId,
+        receiver,
+        senderName,
+        offeredSkillTitle,
+        requestedSkillTitle,
+      }),
+    ).catch((error: unknown) => {
       this.logger.error(
-        `Не удалось отправить письмо по заявке #${requestId}: ${
+        `Не удалось отправить письмо о заявке ${requestId}: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
+    });
+  }
+
+  private sendRequestStatusEmail(
+    request: Request,
+    status: RequestStatus,
+    offeredSkillTitle: string,
+    requestedSkillTitle: string,
+  ): void {
+    if (!this.mailService) {
+      return;
     }
+
+    void Promise.resolve(
+      this.mailService.sendRequestStatusNotification({
+        requestId: request.id,
+        sender: request.sender,
+        receiverName: request.receiver.name,
+        status: status === RequestStatus.ACCEPTED ? 'accepted' : 'rejected',
+        offeredSkillTitle,
+        requestedSkillTitle,
+      }),
+    ).catch((error: unknown) => {
+      this.logger.error(
+        `Не удалось отправить письмо по заявке ${request.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
   }
 }

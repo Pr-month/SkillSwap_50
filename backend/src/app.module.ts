@@ -7,7 +7,6 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import appConfig from './config/app.config';
 import { dbConfig, TDbConfig } from './config/db.config';
-import { mailConfig } from './config/mail.config';
 import { UsersModule } from './users/users.module';
 import { AllExceptionsFilter } from './common/filters/all-exception.filter';
 import { SkillsModule } from './skills/skills.module';
@@ -23,7 +22,7 @@ import { MailModule } from './mail/mail.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, dbConfig, mailConfig],
+      load: [appConfig, dbConfig],
     }),
     ThrottlerModule.forRoot({
       errorMessage: 'Превышен лимит запросов. Повторите попытку позже.',

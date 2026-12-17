@@ -2,6 +2,8 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
@@ -16,18 +18,23 @@ import { User } from '../users/entities/user.entity';
 import { JwtPayload } from './auth.types';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
+import { MailService } from '../mail/mail.service';
 
 const DUMMY_HASH =
   '$2b$10$CwTycUXWue0Thq9StjUM0uJ8lQ0uJ0Q0uJ0Q0uJ0Q0uJ0Q0uJ0Q0u';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
     @Inject(jwtConfig.KEY)
     private readonly jwtSettings: ConfigType<typeof jwtConfig>,
+    @Optional()
+    private readonly mailService?: MailService,
   ) {}
 
   async login(dto: LoginDto): Promise<LoginResponseDto> {
@@ -94,6 +101,7 @@ export class AuthService {
     const tokens = await this.generateTokens(user);
     const hashedTokens = this.hashRefreshToken(tokens.refreshToken);
     await this.usersService.updateRefreshToken(user.id, hashedTokens);
+    this.sendRegistrationConfirmation(user);
 
     const safeUser: Partial<User> = { ...user };
     delete safeUser.password;
@@ -156,6 +164,26 @@ export class AuthService {
 
   private hashRefreshToken(token: string): string {
     return 'sha256:' + createHash('sha256').update(token).digest('hex');
+  }
+
+  /**
+   * Письмо не должно задерживать регистрацию: задача ставится в BullMQ,
+   * а ответ пользователю формируется сразу.
+   */
+  private sendRegistrationConfirmation(user: User): void {
+    if (!this.mailService) {
+      return;
+    }
+
+    void Promise.resolve(
+      this.mailService.sendRegistrationConfirmation(user),
+    ).catch((error) => {
+      this.logger.error(
+        `Не удалось отправить письмо о регистрации пользователю ${user.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
   }
 
   async logout(id: number) {
