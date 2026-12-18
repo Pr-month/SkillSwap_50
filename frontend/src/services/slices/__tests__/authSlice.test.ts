@@ -3,6 +3,7 @@ import authSlice, { initialState } from '../authSlice';
 import { RequestStatus } from '@/entities/auth/model/types';
 import { User } from '@/entities/user/model/types';
 import { userSliceActions } from '../authSlice';
+import { registerUser } from '../registrationSlice';
 
 // Используем реальные данные из usersData
 import { usersData } from '@/shared/mocks/usersData';
@@ -105,6 +106,53 @@ describe('authSlice', () => {
         expect(state.data.canTeach.customSkillId).toBe(mockUser.canTeach.customSkillId);
       }
 
+      expect(state.authStatus).toBe(RequestStatus.Success);
+      expect(state.userCheck).toBe(true);
+    });
+
+    it('should handle registerUser.fulfilled', () => {
+      const action = {
+        type: registerUser.fulfilled.type,
+        payload: mockAuthResponse,
+        meta: { requestId: '1', arg: {} },
+      };
+      const state = authSlice.reducer(initialState, action);
+
+      expect(state.data).toEqual(mockUser);
+      expect(state.authStatus).toBe(RequestStatus.Success);
+      expect(state.userCheck).toBe(true);
+    });
+
+    it('should map user from registerUser response', () => {
+      const action = {
+        type: registerUser.fulfilled.type,
+        payload: {
+          user: {
+            id: 7,
+            name: 'Анна',
+            email: 'anna@example.com',
+            about: null,
+            birthdate: '1990-05-15',
+            city: { id: 42, name: 'Казань' },
+            gender: 'FEMALE',
+            avatar: '/uploads/avatar.png',
+          },
+          accessToken: 'access-token',
+          refreshToken: 'refresh-token',
+        },
+        meta: { requestId: '1', arg: {} },
+      };
+      const state = authSlice.reducer(initialState, action);
+
+      expect(state.data).toMatchObject({
+        _id: '7',
+        name: 'Анна',
+        email: 'anna@example.com',
+        image: '/uploads/avatar.png',
+        city: 'Казань',
+        gender: 'female',
+        birthdayDate: '1990-05-15',
+      });
       expect(state.authStatus).toBe(RequestStatus.Success);
       expect(state.userCheck).toBe(true);
     });

@@ -8,6 +8,7 @@ import {
   resetStepTwoData,
   resetStepThreeData,
   registerUser,
+  clearEmailConflictError,
 } from '../registrationSlice';
 
 const initialState = {
@@ -20,6 +21,7 @@ const initialState = {
     birthdate: undefined,
     gender: undefined,
     city: undefined,
+    cityId: undefined,
     categories: undefined,
     subcategories: undefined,
     avatar: undefined,
@@ -35,6 +37,7 @@ const initialState = {
     userId: undefined,
   },
   error: undefined,
+  emailConflictError: undefined,
   loading: false,
 };
 describe('тест слайса registrationSlice', () => {
@@ -55,6 +58,13 @@ describe('тест слайса registrationSlice', () => {
     const newState = registrationReducer(state, action);
     expect(newState.stepTwoData.name).toBe('Иван');
     expect(newState.stepTwoData.gender).toBe('Мужской');
+  });
+
+  it('сохраняет название и id выбранного города', () => {
+    const action = updateStepTwoData({ city: 'Казань', cityId: 42 });
+    const newState = registrationReducer(state, action);
+    expect(newState.stepTwoData.city).toBe('Казань');
+    expect(newState.stepTwoData.cityId).toBe(42);
   });
 
   it('проверка обновления данных третьего шага регистрации', () => {
@@ -111,6 +121,60 @@ describe('тест слайса registrationSlice', () => {
         error: { message: errorMessage },
       });
       expect(newState.error).toBe(errorMessage);
+    });
+
+    it('при 409 сохраняет ошибку занятого email и не сбрасывает данные шагов', () => {
+      const error = {
+        statusCode: 409,
+        message: 'Пользователь с таким email уже существует',
+      };
+      const populatedState = registrationReducer(
+        registrationReducer(
+          state,
+          updateStepOneData({ email: 'anna@example.com', password: 'password123' }),
+        ),
+        updateStepTwoData({ name: 'Анна', city: 'Казань', cityId: 42 }),
+      );
+      const newState = registrationReducer(populatedState, {
+        type: registerUser.rejected.type,
+        payload: error,
+        error: { message: 'Rejected' },
+      });
+
+      expect(newState.emailConflictError).toBe(error.message);
+      expect(newState.stepOneData).toEqual({
+        email: 'anna@example.com',
+        password: 'password123',
+      });
+      expect(newState.stepTwoData.name).toBe('Анна');
+      expect(newState.stepTwoData.cityId).toBe(42);
+    });
+
+    it('не показывает ошибку email при другой ошибке регистрации', () => {
+      const newState = registrationReducer(state, {
+        type: registerUser.rejected.type,
+        payload: { statusCode: 400, message: 'Ошибка валидации' },
+        error: { message: 'Rejected' },
+      });
+
+      expect(newState.emailConflictError).toBeUndefined();
+    });
+
+    it('очищает ошибку занятого email отдельным действием', () => {
+      const conflictedState = registrationReducer(state, {
+        type: registerUser.rejected.type,
+        payload: {
+          statusCode: 409,
+          message: 'Пользователь с таким email уже существует',
+        },
+        error: { message: 'Rejected' },
+      });
+      const newState = registrationReducer(
+        conflictedState,
+        clearEmailConflictError(),
+      );
+
+      expect(newState.emailConflictError).toBeUndefined();
     });
   });
 });

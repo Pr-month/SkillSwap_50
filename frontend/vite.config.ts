@@ -43,6 +43,12 @@ export default defineConfig(({ command }) => {
           target: 'http://localhost:3000',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, '')  // Убирает /api префикс
+        },
+        // Бэкенд отдаёт загруженные файлы с /uploads/..., поэтому в dev-режиме
+        // проксируем их на тот же сервер, что и API.
+        '/uploads': {
+          target: 'http://localhost:3000',
+          changeOrigin: true
         }
       }
     },

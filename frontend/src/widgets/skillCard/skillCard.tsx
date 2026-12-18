@@ -10,6 +10,7 @@ import arrowRight from '@/app/assets/static/images/icons/arrow-chevron-right.svg
 import styles from './skillCard.module.css';
 import { Button } from '@/shared/ui/button/button';
 import { useExchange } from '@/shared/hooks/useExchange';
+import { resolveBackendFileUrl } from '@/shared/utils/backendFile';
 
 export interface TeachableSkill {
   customSkillId: string;
@@ -44,10 +45,13 @@ const SkillCard: React.FC<SkillCardProps> = ({
 
   // === Извлечение изображений ===
   const mainImage = useMemo(
-    () => (skill.image && skill.image[0]) || '/placeholder.jpg',
+    () => resolveBackendFileUrl(skill.image?.[0]) || '/placeholder.jpg',
     [skill.image],
   );
-  const previewImages = useMemo(() => (skill.image ? skill.image.slice(1) : []), [skill.image]);
+  const previewImages = useMemo(
+    () => (skill.image ? skill.image.slice(1).map(resolveBackendFileUrl) : []),
+    [skill.image],
+  );
 
   // === Все изображения для слайдера ===
   const allImages = useMemo(() => [mainImage, ...previewImages], [mainImage, previewImages]);
