@@ -27,6 +27,7 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
   const likedItems = useSelector(selectLikedItems);
   const filteredUsers = useFilteredUsers() as User[];
   const loading = useSelector(selectCatalogLoading);
+  const error = useSelector(state => state.catalog.error);
   const [hasMore, setHasMore] = useState(true);
   const [displayedUsers, setDisplayedUsers] = useState<User[]>([]);
   const { hasSentRequest } = useExchange();
@@ -53,12 +54,12 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
     return {
       // Для "Точное соответствие" (заглушка)
       // Так как эту часть не описали достаточно, временно тут будут обобрадаться те карточки, кому мы предложили обмен
-      match: currentUser ? usersToCategorize.filter(user => hasSentRequest(user._id)) : [],
+      match: currentUser ? usersToCategorize.filter(user => hasSentRequest(user.authorId ?? user._id)) : [],
 
       // "Популярное" - пользователи с лайками
-      popular: usersToCategorize.filter(user => likedItems[user._id]),
+      popular: usersToCategorize.filter(user => likedItems[user._id] || user.likes.length > 0),
 
-      // "Новое" - 9 самых новых по дате создания
+      // "Новое" - 9 первых по дате (API без даты уже отсортирован по ID DESC).
       new: [...usersToCategorize]
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
         .slice(0, 9),
@@ -185,6 +186,10 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
       isLoadingRecommended: loading,
     };
   };
+
+  if (loading && allUsers.length === 0) return <p>Загрузка...</p>;
+  if (error) return <p role="alert">{error}</p>;
+  if (allUsers.length === 0) return <p>Нет доступных навыков.</p>;
 
   // Режим просмотра секции
   if (displayMode !== 'default') {
