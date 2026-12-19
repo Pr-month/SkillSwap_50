@@ -5,7 +5,7 @@ export type User = {
   _id: string;
   name: string;
   image: string | File[];
-  city: string;
+  city: string | { id: number; name: string } | null;
   gender: GenderOption['value'];
   birthdayDate: string;
   description: string;

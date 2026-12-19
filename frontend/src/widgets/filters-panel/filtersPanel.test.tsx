@@ -13,6 +13,7 @@ type FiltersState = {
   gender: GenderOption['value'];
   city: string[];
   skill: string[];
+  cityOptions: { id: number; name: string }[];
 };
 
 describe('FiltersPanel', () => {
@@ -21,10 +22,10 @@ describe('FiltersPanel', () => {
     'Иностранные языки': ['Английский'] as readonly string[],
   };
 
-  const mockCities = {
-    Москва: ['Москва'] as readonly string[],
-    'Санкт-Петербург': ['Санкт-Петербург'] as readonly string[],
-  };
+  const mockCities = [
+    { id: 1, name: 'Москва' },
+    { id: 2, name: 'Санкт-Петербург' },
+  ];
 
   const createStore = (initialFilters?: Partial<FiltersState>) => {
     return configureStore({
@@ -44,6 +45,7 @@ describe('FiltersPanel', () => {
           gender: 'any',
           city: [],
           skill: [],
+          cityOptions: [],
           ...initialFilters,
         } as FiltersState,
       },
@@ -128,7 +130,7 @@ describe('FiltersPanel', () => {
     );
     const cityCheckbox = screen.getByLabelText('Москва');
     fireEvent.click(cityCheckbox);
-    expect(store.getState().filters.city).toContain('Москва');
+    expect(store.getState().filters.city).toContain('1');
   });
 
   test('Должен обновлять фильтр навыков при клике', async () => {
@@ -240,7 +242,7 @@ describe('FiltersPanel', () => {
   test('Должен работать с пустыми списками городов и навыков', () => {
     const store = createStore();
     const emptySkills = {};
-    const emptyCities = {};
+    const emptyCities: { id: number; name: string }[] = [];
     render(
       <Provider store={store}>
         <FiltersPanel skillsCategories={emptySkills} cities={emptyCities} />

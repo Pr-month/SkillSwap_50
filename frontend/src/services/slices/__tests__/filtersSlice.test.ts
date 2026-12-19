@@ -14,6 +14,7 @@ const initialState = {
   gender: 'any' as const,
   city: [] as string[],
   skill: [] as string[],
+  cityOptions: [] as { id: number; name: string }[],
 };
 
 describe('filtersSlice', () => {
@@ -61,6 +62,7 @@ describe('filtersSlice', () => {
       gender: 'female' as const,
       city: ['Москва'],
       skill: ['Маркетинг и реклама'],
+      cityOptions: [],
     };
     const state = filtersReducer(modifiedState, resetFilters());
     expect(state).toEqual(initialState);

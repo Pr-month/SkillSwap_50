@@ -10,10 +10,11 @@ type FiltersState = {
   gender: 'any' | 'male' | 'female';
   city: string[];
   skill: string[];
+  cityOptions: { id: number; name: string }[];
 };
 
 type SkillsCategories = Record<string, readonly string[]>;
-type City = Record<string, readonly string[]>;
+type City = { id: number; name: string }[];
 
 const createMockStore = (preloadedState?: Partial<FiltersState>) => {
   return configureStore({
@@ -26,6 +27,7 @@ const createMockStore = (preloadedState?: Partial<FiltersState>) => {
         gender: 'any',
         city: [],
         skill: [],
+        cityOptions: [],
         ...preloadedState,
       } as FiltersState,
     },
@@ -65,10 +67,10 @@ const baseSkills: SkillsCategories = {
   Дизайн: ['UI/UX', 'Графический дизайн'],
 };
 
-const baseCities: City = {
-  Москва: [],
-  'Санкт-Петербург': [],
-};
+const baseCities: City = [
+  { id: 1, name: 'Москва' },
+  { id: 2, name: 'Санкт-Петербург' },
+];
 
 export const Default: Story = {
   args: {

@@ -20,6 +20,21 @@ type SkillResponse = ServerResponse<Skill[]>;
 type UsersResponse = ServerResponse<User[]>;
 type AuthResponse = ServerResponse<{ accessToken: string; refreshToken: string }>;
 
+export type CityOption = {
+  id: number;
+  name: string;
+};
+
+export const getCitiesApi = async (): Promise<CityOption[]> => {
+  const res = await fetch(`/api/cities`);
+  if (!res.ok) {
+    throw new Error('Не удалось загрузить города');
+  }
+
+  const body = await res.json();
+  return Array.isArray(body) ? body : [];
+};
+
 export const getSkillsApi = async () => {
   const res = await fetch(`/api/skills`);
   const checkedRes = await checkResponse<SkillResponse>(res);
