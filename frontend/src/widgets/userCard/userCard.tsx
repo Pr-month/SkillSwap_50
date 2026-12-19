@@ -45,6 +45,7 @@ export const UserCard: React.FC<UserCardProps> = ({
   };
 
   const imageUrl = typeof image === 'string' ? image : undefined;
+  const cityName = typeof city === 'string' ? city : city?.name ?? '';
 
   return (
     <div className={styles.cardContainer}>
@@ -60,7 +61,7 @@ export const UserCard: React.FC<UserCardProps> = ({
         )}
         <div className={styles.userInfo}>
           <p className={styles.userName}>{name}</p>
-          <p className={styles.userCityAndAge}>{`${city}, ${calculateAge(birthdayDate)}`}</p>
+          <p className={styles.userCityAndAge}>{`${cityName}, ${calculateAge(birthdayDate)}`}</p>
         </div>
       </div>
       <div className={styles.bodyCard}>

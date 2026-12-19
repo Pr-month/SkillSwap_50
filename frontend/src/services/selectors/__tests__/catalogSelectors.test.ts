@@ -81,7 +81,7 @@ describe('catalogSelectors', () => {
     exchange: { requests: [], loading: false, error: null },
     skills: { skills: [], loading: false, error: undefined },
     step: { currentStep: 0, totalSteps: 0 },
-    filters: { mode: 'all', gender: 'any', city: [], skill: [] },
+    filters: { mode: 'all', gender: 'any', city: [], skill: [], cityOptions: [] },
     likes: { likedItems: {}, loading: false, error: null },
     authUser: { data: null, authStatus: RequestStatus.Idle, userCheck: false },
   };

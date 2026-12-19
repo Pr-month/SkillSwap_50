@@ -20,10 +20,56 @@ type SkillResponse = ServerResponse<Skill[]>;
 type UsersResponse = ServerResponse<User[]>;
 type AuthResponse = ServerResponse<{ accessToken: string; refreshToken: string }>;
 
+export type CityOption = {
+  id: number;
+  name: string;
+};
+
+export const getCitiesApi = async (): Promise<CityOption[]> => {
+  const res = await fetch(`/api/cities`);
+  if (!res.ok) {
+    throw new Error('Не удалось загрузить города');
+  }
+
+  const body = await res.json();
+  return Array.isArray(body) ? body : [];
+};
+
 export const getSkillsApi = async () => {
   const res = await fetch(`/api/skills`);
   const checkedRes = await checkResponse<SkillResponse>(res);
   return assertSuccess(checkedRes, 'Не удалось получить навыки');
+};
+
+export type SkillById = {
+  id: number;
+  name: string;
+  description: string | null;
+  skillImages: string[] | null;
+  authorId: number;
+  likedByUserIds: string[] | null;
+};
+
+type SkillByIdResponse = {
+  skills: SkillById[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+export const getSkillByIdApi = async (id: string): Promise<SkillById> => {
+  const res = await fetch(`/api/skills/${id}`);
+  if (!res.ok) {
+    throw new Error('Не удалось загрузить навык');
+  }
+
+  const body = (await res.json()) as SkillByIdResponse;
+  const skill = body.skills?.[0];
+  if (!skill) {
+    throw new Error('Навык не найден');
+  }
+
+  return skill;
 };
 
 export const getUsersApi = async () => {
