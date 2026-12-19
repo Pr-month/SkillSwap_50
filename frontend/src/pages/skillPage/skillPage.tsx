@@ -7,15 +7,44 @@ import { usersData } from '@/shared/mocks/usersData';
 import styles from './skillPage.module.css';
 import { LoginRequiredModal } from '@/features/loginRequiredModal/loginRequiredModal';
 import { AlreadyProposedModal } from '@/features/alreadyProposedModal/alreadyProposedModal';
+import { getSkillByIdApi, SkillById } from '@/api/skillSwapApi';
 
 const SkillPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [modalState, setModalState] = useState<'none' | 'login' | 'alreadyProposed'>('none');
+  const [skill, setSkill] = useState<SkillById | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (id) {
-      localStorage.setItem('lastViewedSkillId', id);
+    if (!id) {
+      setIsLoading(false);
+      setSkill(null);
+      return;
     }
+
+    localStorage.setItem('lastViewedSkillId', id);
+    let cancelled = false;
+    setIsLoading(true);
+    setError('');
+
+    getSkillByIdApi(id)
+      .then(data => {
+        if (!cancelled) setSkill(data);
+      })
+      .catch(err => {
+        if (!cancelled) {
+          setSkill(null);
+          setError(err instanceof Error ? err.message : 'Навык не найден');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const currentUser = useMemo(() => {
@@ -52,35 +81,34 @@ const SkillPage: React.FC = () => {
   if (!id) {
     return <div className={styles.error}>Неверный ID</div>;
   }
-  if (!currentUser) {
-    return <div className={styles.error}>Пользователь не найден</div>;
+  if (isLoading) {
+    return <div className={styles.error}>Загрузка навыка...</div>;
   }
-  if (!currentUser.canTeach) {
-    return <div className={styles.error}>Нет доступного навыка</div>;
+  if (!skill) {
+    return <div className={styles.error}>{error || 'Навык не найден'}</div>;
   }
 
   const teachableSkill: TeachableSkill = {
-    customSkillId: currentUser.canTeach.customSkillId,
-    name: currentUser.canTeach.name,
-    category: currentUser.canTeach.category,
-    description: currentUser.canTeach.description,
-
-    image: currentUser.canTeach.image as string[],
+    customSkillId: String(skill.id),
+    name: skill.name,
+    category: currentUser?.canTeach?.category ?? 'Навык',
+    description: skill.description ?? '',
+    image: skill.skillImages ?? [],
   };
 
   return (
     <>
       <div className={styles.skillPage}>
         <div className={styles.userOffer}>
-          <UserInfo user={currentUser} />
+          {currentUser && <UserInfo user={currentUser} />}
           <SkillCard
             skill={teachableSkill}
-            ownerId={currentUser._id}
-            ownerName={currentUser.name}
+            ownerId={String(skill.authorId)}
+            ownerName={currentUser?.name}
             onExchangeClick={handleExchangeProposal}
           />
         </div>
-        <SameOffers currentUser={currentUser} users={usersData} />
+        {currentUser && <SameOffers currentUser={currentUser} users={usersData} />}
       </div>
 
       {modalState !== 'none' && renderModal()}
