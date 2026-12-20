@@ -49,6 +49,29 @@ export const loginUserApi = async (data: LoginData) => {
   return assertSuccess(checkedRes, 'Не удалось залогиниться');
 };
 
+export type CurrentUser = {
+  id: number;
+  name: string;
+  email: string;
+  birthdate: string | null;
+  gender: 'MALE' | 'FEMALE' | null;
+  city: { id: number; name: string } | null;
+  about: string | null;
+  avatar: string | null;
+  age: number | null;
+};
+
+export const getCurrentUserApi = async (signal?: AbortSignal): Promise<CurrentUser> => {
+  const token = getCookie('accessToken');
+  if (!token) throw new Error('Необходима авторизация');
+
+  const res = await fetch('/api/users/me', {
+    headers: { Authorization: `Bearer ${token}` },
+    signal,
+  });
+  return checkResponse<CurrentUser>(res);
+};
+
 // Добавляем тип для обновления профиля
 export type TUpdateProfileData = {
   name: string;

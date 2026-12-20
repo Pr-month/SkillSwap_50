@@ -5,7 +5,7 @@ import { updateStepTwoData } from '@/services/slices/registrationSlice';
 import { userSliceSelectors, userSliceActions } from '@/services/slices/authSlice';
 import { Button } from '@/shared/ui/button/button';
 import { russianCities } from '@/shared/lib/cities';
-import { updateProfileApi } from '@/api/skillSwapApi';
+import { updateProfileApi, type CurrentUser } from '@/api/skillSwapApi';
 import * as yup from 'yup';
 import styles from './ProfileForm.module.css';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -68,7 +68,7 @@ const passwordSchema = yup
     'Пароль должен содержать хотя бы одну заглавную букву, одну строчную букву и одну цифру',
   );
 
-export function ProfileForm() {
+export function ProfileForm({ profile }: { profile: CurrentUser }) {
   const { login } = useAuth();
   const navigate = useNavigate();
   const dateInputRef = useRef<HTMLInputElement>(null);
@@ -76,15 +76,16 @@ export function ProfileForm() {
   const user = useSelector(userSliceSelectors.selectUser);
   const registrationData = JSON.parse(localStorage.getItem('registrationData') || '{}');
 
-  const [formData, setFormData] = useState({
-    email: registrationData?.email || user?.email || '',
-    name: registrationData?.name || user?.name || '',
-    birthDate: formatDateForInput(registrationData?.birthdate || user?.birthdayDate) || '',
-    gender: (registrationData?.gender === 'Мужской' ? 'male' : 'female') as 'male' | 'female',
-    city: registrationData?.city || user?.city || 'Москва',
-    about: registrationData?.description || user?.description || '',
-    avatar: registrationData?.avatar || user?.image || '',
-  });
+  const [initialFormData] = useState(() => ({
+    email: profile.email,
+    name: profile.name,
+    birthDate: formatDateForInput(profile.birthdate ?? undefined),
+    gender: (profile.gender === 'MALE' ? 'male' : profile.gender === 'FEMALE' ? 'female' : 'any') as 'male' | 'female' | 'any',
+    city: profile.city?.name ?? '',
+    about: profile.about ?? '',
+    avatar: profile.avatar ?? '',
+  }));
+  const [formData, setFormData] = useState(initialFormData);
 
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [passwordData, setPasswordData] = useState({
@@ -253,13 +254,12 @@ export function ProfileForm() {
   };
 
   const isDirty =
-    formData.name !== (registrationData?.name || user?.name) ||
-    formatDateForInput(formData.birthDate) !==
-      formatDateForInput(registrationData?.birthdate || user?.birthdayDate) ||
-    formData.gender !== (registrationData?.gender === 'Мужской' ? 'male' : 'female') ||
-    formData.city !== (registrationData?.city || user?.city) ||
-    formData.about !== (registrationData?.description || user?.description) ||
-    formData.avatar !== (registrationData?.avatar || user?.image);
+    formData.name !== initialFormData.name ||
+    formatDateForInput(formData.birthDate) !== initialFormData.birthDate ||
+    formData.gender !== initialFormData.gender ||
+    formData.city !== initialFormData.city ||
+    formData.about !== initialFormData.about ||
+    formData.avatar !== initialFormData.avatar;
 
   return (
     <div className={styles.profileForm}>
@@ -347,6 +347,7 @@ export function ProfileForm() {
                   onChange={handleChange}
                   className={styles.profileInputHalf}
                 >
+                  <option value="any" disabled>Не указан</option>
                   <option value="female">Женский</option>
                   <option value="male">Мужской</option>
                 </select>
@@ -368,6 +369,10 @@ export function ProfileForm() {
                 onChange={handleChange}
                 style={{ width: '100%' }}
               >
+                <option value="" disabled>Не указан</option>
+                {profile.city && !russianCities.includes(profile.city.name) && (
+                  <option value={profile.city.name}>{profile.city.name}</option>
+                )}
                 {russianCities.map(city => (
                   <option key={city} value={city}>
                     {city}
@@ -396,7 +401,7 @@ export function ProfileForm() {
       </div>
       {errors.form && <div className={styles.errorText}>{errors.form}</div>}
       <div className={styles.profileSaveBtnWrapper}>
-        <Button type="primary" onClick={handleSave} disabled={!isDirty || isLoading}>
+        <Button type="primary" onClick={handleSave} disabled={!isDirty || isLoading || formData.gender === 'any'}>
           {isLoading ? 'Сохранение...' : 'Сохранить'}
         </Button>
       </div>

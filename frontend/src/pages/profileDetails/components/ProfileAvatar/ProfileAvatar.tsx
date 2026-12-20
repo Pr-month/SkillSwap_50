@@ -3,12 +3,12 @@ import { useSelector, useDispatch } from '@/services/store/store';
 import { userSliceSelectors, userSliceActions } from '@/services/slices/authSlice';
 import styles from './ProfileAvatar.module.css';
 
-export function ProfileAvatar() {
+export function ProfileAvatar({ avatar }: { avatar: string | null }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dispatch = useDispatch();
   const user = useSelector(userSliceSelectors.selectUser);
   const registrationData = JSON.parse(localStorage.getItem('registrationData') || '{}');
-  const [avatarPreview, setAvatarPreview] = useState(registrationData?.avatar || user?.image || '');
+  const [avatarPreview, setAvatarPreview] = useState(avatar ?? '');
   const [error, setError] = useState('');
 
   const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -56,7 +56,7 @@ export function ProfileAvatar() {
   return (
     <div className={styles.profileAvatarBlock}>
       <img
-        src={avatarPreview || '/default-avatar.png'}
+        src={avatarPreview.startsWith('/uploads/') ? `/api${avatarPreview}` : avatarPreview || '/default-avatar.png'}
         alt="Аватар"
         className={styles.profileAvatar}
         onError={e => {
