@@ -10,6 +10,7 @@ import arrowRight from '@/app/assets/static/images/icons/arrow-chevron-right.svg
 import styles from './skillCard.module.css';
 import { Button } from '@/shared/ui/button/button';
 import { useExchange } from '@/shared/hooks/useExchange';
+import { useSelector } from '@/services/store/store';
 
 export interface TeachableSkill {
   customSkillId: string;
@@ -39,7 +40,8 @@ const SkillCard: React.FC<SkillCardProps> = ({
   onExchangeClick,
   ownerId,
 }) => {
-  const { sendExchangeRequest, hasSentRequest } = useExchange();
+  const { hasSentRequest } = useExchange();
+  const isOwnSkill = useSelector(state => state.authUser.data?._id === ownerId);
   const alreadyRequested = hasSentRequest(ownerId);
 
   // === Извлечение изображений ===
@@ -75,9 +77,8 @@ const SkillCard: React.FC<SkillCardProps> = ({
     [totalImages],
   );
 
-  const handleClick = async () => {
-    if (alreadyRequested) return;
-    await sendExchangeRequest(ownerId);
+  const handleClick = () => {
+    if (alreadyRequested || isOwnSkill) return;
     onExchangeClick?.();
   };
 
@@ -132,7 +133,7 @@ const SkillCard: React.FC<SkillCardProps> = ({
 
             {renderButton ? (
               renderButton()
-            ) : alreadyRequested ? (
+            ) : isOwnSkill ? null : alreadyRequested ? (
               <Button onClick={() => {}} type="secondary">
                 <span className={styles.contentClock}>
                   <div className={styles.clock}></div>

@@ -12,3 +12,18 @@
   grid-template-columns: 1fr 3fr;
   gap: 24px;
 }
+
+.exchangeSkills {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-bottom: 24px;
+}
+
+.exchangeButtons {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 24px;
+}
