@@ -33,6 +33,7 @@ const initialState = {
     subcategoryId: undefined,
     skillSubCategory: undefined,
     userId: undefined,
+    categoryId: undefined,
   },
   error: undefined,
   loading: false,

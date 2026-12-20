@@ -22,13 +22,14 @@ export type TStepTwoData = {
 
 export type TStepThreeData = {
   skillName: string | undefined;
-  skillCategory: SkillCategory | undefined;
-  skillSubCategory: SkillSubcategory<SkillCategory> | undefined;
+  skillCategory: string | undefined;
+  skillSubCategory: string | undefined;
   description: string | undefined;
   images: string[] | undefined;
   customSkillId: string | undefined;
   subcategoryId: string | undefined;
   userId: string | undefined;
+  categoryId: number | undefined;
 };
 
 type RegistrationState = {
@@ -62,6 +63,7 @@ const initialState: RegistrationState = {
     subcategoryId: undefined,
     skillSubCategory: undefined,
     userId: undefined,
+    categoryId: undefined,
   },
   error: undefined,
   loading: false,
