@@ -34,6 +34,7 @@ const registrationData: TFullRegistrationData = {
   images: ['data:image/png;base64,aGVsbG8=', 'data:image/jpeg;base64,d29ybGQ='],
   customSkillId: 'custom-skill-id',
   subcategoryId: 'subcategory-id',
+  categoryId: 7,
   userId: 'user-id',
 };
 

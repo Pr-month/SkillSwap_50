@@ -44,7 +44,6 @@ export class ApiError extends Error {
 }
 
 const checkResponse = async <T>(res: Response): Promise<T> => {
-  if (res.status === 500) throw new ApiError(res.status);
   const body = await readResponseBody<T>(res);
 
   if (!res.ok) {
@@ -153,21 +152,26 @@ const requestWithAuth = async <T>(url: string, options: RequestInit = {}): Promi
       headers: withAuthHeaders(options.headers),
     });
 
+  const checkResult = (res: Response) => {
+    if (res.status === 500 && url === `${API_BASE_URL}/skills`) throw new ApiError(res.status);
+    return checkResponse<T>(res);
+  };
+
   const response = await performRequest();
   if (response.status !== 401) {
-    return checkResponse<T>(response);
+    return checkResult(response);
   }
 
   if (!localStorage.getItem(REFRESH_TOKEN_KEY)) {
     notifySessionExpired();
-    return checkResponse<T>(response);
+    return checkResult(response);
   }
 
   try {
     await refreshAccessToken();
   } catch {
     notifySessionExpired();
-    return checkResponse<T>(response);
+    return checkResult(response);
   }
 
   const retryResponse = await performRequest();
@@ -175,7 +179,7 @@ const requestWithAuth = async <T>(url: string, options: RequestInit = {}): Promi
     notifySessionExpired();
   }
 
-  return checkResponse<T>(retryResponse);
+  return checkResult(retryResponse);
 };
 
 export type TSkillsResponse = {

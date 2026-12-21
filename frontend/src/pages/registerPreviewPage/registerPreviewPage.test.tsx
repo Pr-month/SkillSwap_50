@@ -58,6 +58,7 @@ const createStore = () => {
       images: ['data:image/png;base64,skill'],
       customSkillId: 'custom-skill-id',
       subcategoryId: 'subcategory-id',
+      categoryId: 7,
       userId: 'user-id',
     }),
   );

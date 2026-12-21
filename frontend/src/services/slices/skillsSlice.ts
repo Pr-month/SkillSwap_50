@@ -45,17 +45,17 @@ const skillsSlice = createSlice({
         state.errorStatus = undefined;
       })
       .addCase(getSkills.rejected, (state, action) => {
-        if (state.requestId && action.meta?.requestId !== state.requestId) return;
+        if (action.meta?.requestId && action.meta.requestId !== state.requestId) return;
         state.requestId = undefined;
         state.loading = false;
         state.error = 'Не удалось загрузить данные о навыках';
         state.errorStatus = action.payload;
       })
       .addCase(getSkills.fulfilled, (state, action) => {
+        if (action.meta?.requestId && action.meta.requestId !== state.requestId) return;
         state.error = undefined;
         state.errorStatus = undefined;
         state.skills = action.payload;
-        if (state.requestId && action.meta?.requestId !== state.requestId) return;
         state.requestId = undefined;
         state.loading = false;
       });

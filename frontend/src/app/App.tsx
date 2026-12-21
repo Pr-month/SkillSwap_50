@@ -3,7 +3,7 @@ import './styles/index.css';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ComponentType, lazy, Suspense, useEffect, useState } from 'react';
 import { ProtectedRoute } from '@/shared/ui/protectedRoute/protectedRoute';
-import { useDispatch } from '@/services/store/store';
+import { useDispatch, useSelector } from '@/services/store/store';
 import { initializeLikes } from '@/services/slices/likeSlice';
 import { fetchCatalog } from '@/services/slices/catalogSlice';
 import { CatalogPage } from '@/pages/catalogPage/catalogPage';
@@ -11,8 +11,10 @@ import { fetchUser } from '@/services/thunk/authUser';
 import { AboutPage } from '@/pages/AboutPage/AboutPage';
 import { fetchExchanges } from '@/services/slices/exchangeSlice';
 import { getSkills } from '@/services/slices/skillsSlice';
+import { useAuthSocket } from '@/features/auth/lib/useAuthSocket';
+import { userSliceActions, userSliceSelectors } from '@/services/slices/authSlice';
+import { getCookie } from '@/shared/utils/cookies';
 import Loader from '@/shared/ui/Loader/loader';
-import { userSliceActions } from '@/services/slices/authSlice';
 import { LoginRequiredModal } from '@/features/loginRequiredModal/loginRequiredModal';
 import { SESSION_EXPIRED_EVENT } from '@/shared/utils/session';
 const ProfileDetailsPage = lazy(
@@ -37,6 +39,10 @@ function App() {
   const backgroundLocation = location.state && location.state.background;
   const dispatch = useDispatch();
   const [isLoginRequired, setIsLoginRequired] = useState(false);
+  const user = useSelector(userSliceSelectors.selectUser);
+  const accessToken = user ? getCookie('accessToken') : undefined;
+
+  useAuthSocket(accessToken);
 
   useEffect(() => {
     dispatch(initializeLikes());
