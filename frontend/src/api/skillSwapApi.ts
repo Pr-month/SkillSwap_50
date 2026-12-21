@@ -349,3 +349,24 @@ export const updateAvatarApi = (avatar: string): Promise<void> =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ avatar }),
   });
+
+export type IncomingRequest = {
+  id: number;
+  status: string;
+  sender?: { id: number; name: string };
+  offeredSkill?: { title: string };
+  requestedSkill?: { title: string };
+};
+
+export const getIncomingRequestsApi = (): Promise<IncomingRequest[]> =>
+  requestWithAuth<IncomingRequest[]>(`${API_BASE_URL}/requests/incoming`);
+
+const changeRequestStatus = (id: number, status: 'accepted' | 'rejected') =>
+  requestWithAuth<void>(`${API_BASE_URL}/requests/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+
+export const acceptRequestApi = (id: number) => changeRequestStatus(id, 'accepted');
+export const rejectRequestApi = (id: number) => changeRequestStatus(id, 'rejected');
