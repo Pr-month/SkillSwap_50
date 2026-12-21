@@ -1,46 +1,68 @@
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
-import { getSkillsApi } from '@/api/skillSwapApi';
+import { ApiError, getSkillsApi } from '@/api/skillSwapApi';
 import { Skill, SkillCategory } from '@/entities/skill/model/types';
 
 type SkillsState = {
   skills: Skill[];
   loading: boolean;
   error: string | undefined;
+  errorStatus?: number;
+  requestId?: string;
 };
 
 const initialState: SkillsState = {
   skills: [],
   loading: false,
   error: undefined,
+  errorStatus: undefined,
 };
-export const getSkills = createAsyncThunk<Skill[]>('skills/getAll', async () => {
-  const response = await getSkillsApi();
-  return Array.isArray(response) ? response : response.skills;
-});
+export const getSkills = createAsyncThunk<Skill[], void, { rejectValue: number | undefined }>(
+  'skills/getAll',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await getSkillsApi();
+      return Array.isArray(response) ? response : response.skills;
+    } catch (error) {
+      return rejectWithValue(error instanceof ApiError ? error.status : undefined);
+    }
+  },
+);
 
 const skillsSlice = createSlice({
   name: 'skills',
   initialState,
   reducers: {},
-  selectors: { getSkillsSelector: state => state.skills },
+  selectors: {
+    getSkillsSelector: state => state.skills,
+    getSkillsErrorStatusSelector: state => state.errorStatus,
+  },
   extraReducers: builder => {
     builder
-      .addCase(getSkills.pending, state => {
+      .addCase(getSkills.pending, (state, action) => {
+        state.requestId = action.meta?.requestId;
         state.loading = true;
         state.error = undefined;
+        state.errorStatus = undefined;
       })
-      .addCase(getSkills.rejected, state => {
+      .addCase(getSkills.rejected, (state, action) => {
+        if (state.requestId && action.meta?.requestId !== state.requestId) return;
+        state.requestId = undefined;
         state.loading = false;
         state.error = 'Не удалось загрузить данные о навыках';
+        state.errorStatus = action.payload;
       })
       .addCase(getSkills.fulfilled, (state, action) => {
+        state.error = undefined;
+        state.errorStatus = undefined;
         state.skills = action.payload;
+        if (state.requestId && action.meta?.requestId !== state.requestId) return;
+        state.requestId = undefined;
         state.loading = false;
       });
   },
 });
 
-export const { getSkillsSelector } = skillsSlice.selectors;
+export const { getSkillsSelector, getSkillsErrorStatusSelector } = skillsSlice.selectors;
 export const skillsReducer = skillsSlice.reducer;
 
 export const getCategoriesSelector = createSelector(getSkillsSelector, skills =>

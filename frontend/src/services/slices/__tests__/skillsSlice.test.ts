@@ -43,6 +43,15 @@ describe('skillsSlice', () => {
     });
   });
 
+  it('ignores a stale 500 after a successful newer request', () => {
+    let state = skillsReducer(initialState, getSkills.pending('a', undefined));
+    state = skillsReducer(state, getSkills.pending('b', undefined));
+    state = skillsReducer(state, getSkills.fulfilled(mockSkills, 'b', undefined));
+    state = skillsReducer(state, getSkills.rejected(null, 'a', undefined, 500));
+    expect(state.errorStatus).toBeUndefined();
+    expect(state.skills).toEqual(mockSkills);
+  });
+
   describe('getSkills async thunk', () => {
     it('pending: должен установить loading = true', () => {
       const newState = skillsReducer(initialState, { type: getSkills.pending.type });

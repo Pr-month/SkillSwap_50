@@ -34,7 +34,17 @@ const readResponseBody = async <T>(res: Response): Promise<T | undefined> => {
   return undefined;
 };
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number) {
+    super(`Request failed with status ${status}`);
+    this.status = status;
+  }
+}
+
 const checkResponse = async <T>(res: Response): Promise<T> => {
+  if (res.status === 500) throw new ApiError(res.status);
   const body = await readResponseBody<T>(res);
 
   if (!res.ok) {

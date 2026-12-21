@@ -8,13 +8,20 @@ import Catalog from '@/widgets/catalog/catalog';
 import RequestPanel from '@/widgets/requestPanel/requestPanel';
 import { useSelector } from '@/services/store/store';
 import { userSliceSelectors } from '@/services/slices/authSlice';
+import { getSkillsErrorStatusSelector } from '@/services/slices/skillsSlice';
+import ErrorPage from '@/pages/ErrorPage/ErrorPage';
 
 export const CatalogPage: React.FC = () => {
   // Получаем данные пользователя из Redux
   const user = useSelector(userSliceSelectors.selectUser);
+  const skillsErrorStatus = useSelector(getSkillsErrorStatusSelector);
 
   // isAuthenticated = true, если user не null
   const isAuthenticated = Boolean(user);
+
+  if (skillsErrorStatus === 500) {
+    return <ErrorPage type="500" />;
+  }
 
   return (
     <div className={styles.filtersPage}>
