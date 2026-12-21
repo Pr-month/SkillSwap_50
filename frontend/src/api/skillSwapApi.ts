@@ -26,6 +26,89 @@ export const getSkillsApi = async () => {
   return assertSuccess(checkedRes, 'Не удалось получить навыки');
 };
 
+export type CategoryOption = {
+  id: number;
+  name: string;
+  children: { id: number; name: string }[];
+};
+
+export const getCategoriesApi = async (): Promise<CategoryOption[]> => {
+  const res = await fetch(`/api/categories`);
+  if (!res.ok) {
+    throw new Error('Не удалось загрузить категории');
+  }
+
+  const body = await res.json();
+  return Array.isArray(body) ? body : [];
+};
+
+export type RegisterAccountData = {
+  name: string;
+  email: string;
+  password: string;
+  birthdate?: string;
+  gender?: 'MALE' | 'FEMALE';
+  avatar?: string;
+};
+
+export type RegisterAccountResponse = {
+  accessToken: string;
+  refreshToken: string;
+};
+
+const readApiError = async (res: Response, fallback: string) => {
+  try {
+    const body = await res.json();
+    if (typeof body?.message === 'string') return body.message;
+    if (Array.isArray(body?.message)) return body.message.join(', ');
+  } catch {
+    return fallback;
+  }
+  return fallback;
+};
+
+export const registerAccountApi = async (
+  data: RegisterAccountData,
+): Promise<RegisterAccountResponse> => {
+  const res = await fetch(`/api/auth/register`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8',
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    throw new Error(await readApiError(res, 'Не удалось зарегистрироваться'));
+  }
+
+  return res.json();
+};
+
+export type CreateSkillData = {
+  name: string;
+  description: string;
+  categoryId: number;
+  skillImages: string[];
+};
+
+export const createSkillApi = async (token: string, data: CreateSkillData) => {
+  const res = await fetch(`/api/skills`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    throw new Error(await readApiError(res, 'Не удалось создать навык'));
+  }
+
+  return res.json();
+};
+
 export const getUsersApi = async () => {
   const res = await fetch(`/api/users/all`);
   const checkedRes = await checkResponse<UsersResponse>(res);
