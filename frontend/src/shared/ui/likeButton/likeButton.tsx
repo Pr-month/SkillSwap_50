@@ -5,19 +5,24 @@ interface LikeButtonProps {
   itemId: string;
   className?: string;
   ariaLabel?: string;
+  isLiked?: boolean;
+  onClick?: () => void;
 }
 
 export const LikeButton: React.FC<LikeButtonProps> = ({
   itemId,
   className = '',
   ariaLabel = 'Поставить лайк',
+  isLiked: isLikedProp,
+  onClick,
 }) => {
-  const { isLiked, toggleLike } = useLike({ itemId });
+  const { isLiked: isLikedFromStore, toggleLike } = useLike({ itemId });
+  const isLiked = isLikedProp ?? isLikedFromStore;
 
   return (
     <button
       type="button"
-      onClick={toggleLike}
+      onClick={onClick ?? toggleLike}
       className={`${className} ${isLiked ? styles.likeButtonActive : styles.likeButton}`}
       aria-label={isLiked ? 'Убрать лайк' : ariaLabel}
       data-testid="like-button"

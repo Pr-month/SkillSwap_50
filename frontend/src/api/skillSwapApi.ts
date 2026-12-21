@@ -26,6 +26,57 @@ export const getSkillsApi = async () => {
   return assertSuccess(checkedRes, 'Не удалось получить навыки');
 };
 
+export type SkillById = {
+  id: number;
+  name: string;
+  description: string | null;
+  skillImages: string[] | null;
+  authorId: number;
+  likedByUserIds: string[] | null;
+};
+
+type SkillByIdResponse = {
+  skills: SkillById[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+const readSkillFromResponse = (body: SkillByIdResponse, fallback: string): SkillById => {
+  const skill = body.skills?.[0];
+  if (!skill) {
+    throw new Error(fallback);
+  }
+  return skill;
+};
+
+export const getSkillByIdApi = async (id: string): Promise<SkillById> => {
+  const res = await fetch(`/api/skills/${id}`);
+  if (!res.ok) {
+    throw new Error('Не удалось загрузить навык');
+  }
+
+  return readSkillFromResponse((await res.json()) as SkillByIdResponse, 'Навык не найден');
+};
+
+export const addSkillToFavoriteApi = async (id: string, token: string): Promise<SkillById> => {
+  const res = await fetch(`/api/skills/${id}/favorite`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(await readApiError(res, 'Не удалось добавить навык в избранное'));
+  }
+
+  return readSkillFromResponse(
+    (await res.json()) as SkillByIdResponse,
+    'Не удалось добавить навык в избранное',
+  );
+};
+
 export type CategoryOption = {
   id: number;
   name: string;
