@@ -1,4 +1,4 @@
-import { FC, useState } from 'react';
+import { FC, useCallback, useRef, useState } from 'react';
 import styles from './registerStepTwo.module.css';
 import { TextInput } from '@/shared/ui/textInput/textInput';
 import { CustomDatePicker } from '@/widgets/datePicker/datePicker';
@@ -11,8 +11,9 @@ import { Controller, useForm } from 'react-hook-form';
 import { Button } from '@/shared/ui/button/button';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
-import { russianCities } from '@/shared/lib/cities';
 import userIcon from '@/app/assets/static/images/background/user-info.svg';
+import { getCitiesApi } from '@/api/skillSwapApi';
+import type { TCity } from '@/api/skillSwapApi';
 import {
   resetStepTwoData,
   TStepTwoData,
@@ -26,6 +27,8 @@ import { getCategoriesSelector, getSubcategoriesByCategory } from '@/services/sl
 export const RegisterStepTwo: FC = () => {
   const [isDatePickerOpen, setDatePicker] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [citySuggestions, setCitySuggestions] = useState<TCity[]>([]);
+  const citySearchRequestId = useRef(0);
   const dispatch = useDispatch();
   const defaultValues = useSelector(state => state.register.stepTwoData);
   const genders = ['Мужской', 'Женский'] as const;
@@ -67,7 +70,10 @@ export const RegisterStepTwo: FC = () => {
     city: yup
       .string()
       .required('Укажите город')
-      .oneOf(russianCities, 'Выбранный город не существует'),
+      .test('city-selected', 'Выберите город из списка', function (value) {
+        return Boolean(value) && typeof this.parent.cityId === 'number';
+      }),
+    cityId: yup.number().typeError('Выберите город из списка'),
     gender: yup.string().required('Укажите пол').oneOf(genders, 'Выберите пол'),
     categories: yup
       .array()
@@ -120,6 +126,28 @@ export const RegisterStepTwo: FC = () => {
     dispatch(resetStepTwoData());
     dispatch(stepActions.prevStep());
   };
+
+  const handleCitySearch = useCallback(async (query: string) => {
+    const normalizedQuery = query.trim();
+    const requestId = citySearchRequestId.current + 1;
+    citySearchRequestId.current = requestId;
+
+    if (!normalizedQuery) {
+      setCitySuggestions([]);
+      return;
+    }
+
+    try {
+      const cities = await getCitiesApi(normalizedQuery);
+      if (citySearchRequestId.current === requestId) {
+        setCitySuggestions(cities);
+      }
+    } catch {
+      if (citySearchRequestId.current === requestId) {
+        setCitySuggestions([]);
+      }
+    }
+  }, []);
 
   return (
     <div className={styles.registrationContainer}>
@@ -242,14 +270,33 @@ export const RegisterStepTwo: FC = () => {
           control={control}
           render={({ field }) => (
             <Autocomplete
-              {...field}
+              ref={field.ref}
+              value={field.value ?? ''}
               className={styles.elementFull}
               id="city"
               title="Город"
               placeholder="Не указан"
-              suggestions={russianCities}
-              error={errors.city?.message || ''}
-              onFocus={() => clearErrors('city')}
+              suggestions={citySuggestions.map(city => ({
+                id: city.id,
+                label: city.name,
+              }))}
+              onSearch={handleCitySearch}
+              onChange={value => {
+                field.onChange(value);
+                setValue('cityId', undefined);
+                setCitySuggestions([]);
+                clearErrors(['city', 'cityId']);
+              }}
+              onSelect={option => {
+                setValue('cityId', option.id);
+                clearErrors(['city', 'cityId']);
+              }}
+              onBlur={() => field.onBlur()}
+              error={errors.city?.message || errors.cityId?.message || ''}
+              onFocus={() => {
+                clearErrors('city');
+                clearErrors('cityId');
+              }}
             />
           )}
         />

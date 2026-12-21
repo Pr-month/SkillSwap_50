@@ -1,7 +1,7 @@
 import { MainLayout } from '@/widgets/Layout/MainLayout';
 import './styles/index.css';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { ComponentType, lazy, Suspense, useEffect } from 'react';
+import { ComponentType, lazy, Suspense, useEffect, useState } from 'react';
 import { ProtectedRoute } from '@/shared/ui/protectedRoute/protectedRoute';
 import { useDispatch } from '@/services/store/store';
 import { initializeLikes } from '@/services/slices/likeSlice';
@@ -12,6 +12,9 @@ import { AboutPage } from '@/pages/AboutPage/AboutPage';
 import { fetchExchanges } from '@/services/slices/exchangeSlice';
 import { getSkills } from '@/services/slices/skillsSlice';
 import Loader from '@/shared/ui/Loader/loader';
+import { userSliceActions } from '@/services/slices/authSlice';
+import { LoginRequiredModal } from '@/features/loginRequiredModal/loginRequiredModal';
+import { SESSION_EXPIRED_EVENT } from '@/shared/utils/session';
 const ProfileDetailsPage = lazy(
   () =>
     new Promise<{ default: ComponentType<unknown> }>(resolve => {
@@ -33,6 +36,7 @@ function App() {
   const location = useLocation();
   const backgroundLocation = location.state && location.state.background;
   const dispatch = useDispatch();
+  const [isLoginRequired, setIsLoginRequired] = useState(false);
 
   useEffect(() => {
     dispatch(initializeLikes());
@@ -40,6 +44,16 @@ function App() {
     dispatch(fetchCatalog());
     dispatch(fetchExchanges());
     dispatch(getSkills());
+  }, [dispatch]);
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      dispatch(userSliceActions.clearUserData());
+      setIsLoginRequired(true);
+    };
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
   }, [dispatch]);
 
   return (
@@ -122,13 +136,11 @@ function App() {
           <Route
             path="/register/success"
             element={
-              <ProtectedRoute onlyUnAuth>
-                <SuccessModal
-                  onClose={() => {
-                    navigate('/');
-                  }}
-                />
-              </ProtectedRoute>
+              <SuccessModal
+                onClose={() => {
+                  navigate('/');
+                }}
+              />
             }
           />
           <Route
@@ -141,6 +153,7 @@ function App() {
           />
         </Routes>
       )}
+      {isLoginRequired && <LoginRequiredModal onClose={() => setIsLoginRequired(false)} />}
     </Suspense>
   );
 }

@@ -11,6 +11,7 @@ describe('catalogSelectors', () => {
         birthdate: '',
         gender: 'Мужской',
         city: 'Москва',
+        cityId: 1,
         categories: [],
         subcategories: [],
         avatar: '',
@@ -27,6 +28,7 @@ describe('catalogSelectors', () => {
         userId: '',
       },
       error: undefined,
+      emailConflictError: undefined,
       loading: false,
     },
     catalog: {

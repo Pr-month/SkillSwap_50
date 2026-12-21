@@ -6,7 +6,7 @@
 
 1. В `backend/` скопируйте `.env.example` в `.env` и настройте PostgreSQL и JWT. Для запуска только базы из корня выполните `docker compose --env-file backend/.env up -d db`. При локальном запуске API укажите в `backend/.env` хост localhost и порт опубликованной базы.
 2. В `backend/` выполните `npm ci`, затем `npm run start:dev`. API доступен на http://localhost:3000.
-3. В другом терминале из `frontend/` выполните `npm ci`, затем `npm run dev`. Откройте http://localhost:8080. Vite перенаправляет запросы с префиксом `/api` на локальный API.
+3. В другом терминале из `frontend/` выполните `npm ci`, затем `npm run dev`. Откройте http://localhost:8080. Vite перенаправляет запросы с префиксами `/api` и `/uploads` на локальный API.
 
 Сборка и тесты запускаются отдельно в каждой папке командами `npm run build` и `npm test`.
 

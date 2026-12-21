@@ -27,6 +27,8 @@ async function bootstrap() {
     index: false,
     setHeaders: (response: ServerResponse) => {
       response.setHeader('X-Content-Type-Options', 'nosniff');
+      // Файлы из /uploads могут встраиваться в страницы фронтенда на другом origin.
+      response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     },
   });
   app.useGlobalPipes(
