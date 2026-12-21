@@ -330,3 +330,22 @@ export const uploadImagesApi = async (files: File[]): Promise<string[]> => {
 
   return urls;
 };
+
+export type UpdatePasswordData = {
+  currentPassword: string;
+  newPassword: string;
+};
+
+export const updatePasswordApi = (data: UpdatePasswordData): Promise<void> =>
+  requestWithAuth<void>(`${API_BASE_URL}/users/me/password`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+export const updateAvatarApi = (avatar: string): Promise<void> =>
+  requestWithAuth<void>(`${API_BASE_URL}/users/me`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ avatar }),
+  });
