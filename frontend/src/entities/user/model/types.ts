@@ -6,6 +6,7 @@ export type User = {
   name: string;
   image: string | File[];
   city: string;
+  age?: number | null;
   gender: GenderOption['value'];
   birthdayDate: string;
   description: string;

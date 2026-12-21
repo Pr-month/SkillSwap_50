@@ -17,7 +17,6 @@ const assertSuccess = <T>(response: { success: boolean; data: T }, errorText: st
 
 type SkillResponse = ServerResponse<Skill[]>;
 
-type UsersResponse = ServerResponse<User[]>;
 type AuthResponse = ServerResponse<{ accessToken: string; refreshToken: string }>;
 
 export const getSkillsApi = async () => {
@@ -160,10 +159,47 @@ export const createSkillApi = async (token: string, data: CreateSkillData) => {
   return res.json();
 };
 
-export const getUsersApi = async () => {
-  const res = await fetch(`/api/users/all`);
-  const checkedRes = await checkResponse<UsersResponse>(res);
-  return assertSuccess(checkedRes, 'Не удалось получить данные о пользователях');
+type CatalogUserResponse = {
+  id: number;
+  name: string;
+  about: string | null;
+  city: { id: number; name: string } | null;
+  gender: string | null;
+  avatar: string | null;
+  age: number | null;
+};
+
+export const getUsersApi = async (): Promise<User[]> => {
+  const res = await fetch(`/api/users`);
+  if (!res.ok) {
+    throw new Error('Не удалось получить данные о пользователях');
+  }
+
+  const body = await res.json();
+  const users = Array.isArray(body) ? (body as CatalogUserResponse[]) : [];
+
+  return users.map(user => ({
+    _id: String(user.id),
+    name: user.name,
+    image: user.avatar ?? '',
+    city: user.city?.name ?? '',
+    age: user.age,
+    gender: user.gender === 'MALE' ? 'male' : user.gender === 'FEMALE' ? 'female' : 'any',
+    birthdayDate: '',
+    description: user.about ?? '',
+    likes: [],
+    createdAt: '',
+    canTeach: {
+      category: 'Бизнес и карьера',
+      subcategory: 'Маркетинг и реклама',
+      subcategoryId: '',
+      name: '',
+      image: [],
+      description: '',
+      customSkillId: '',
+    },
+    wantsToLearn: [],
+  }));
 };
 
 export type LoginData = {

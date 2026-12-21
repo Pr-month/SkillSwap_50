@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { usersData } from '@/shared/mocks/usersData';
+import { getUsersApi } from '@/api/skillSwapApi';
 import { User } from '@/entities/user/model/types';
 
 // Ключ для localStorage
@@ -19,22 +19,10 @@ const initialState: CatalogState = {
   searchQuery: '',
 };
 
-const getCachedUsers = (): User[] | null => {
-  try {
-    const savedData = localStorage.getItem(LS_KEY);
-    return savedData ? JSON.parse(savedData) : null;
-  } catch (e) {
-    console.error('Ошибка чтения кэша профилей:', e);
-    return null;
-  }
-};
-
 // Async Thunk - единственный источник правды для данных
 export const fetchCatalog = createAsyncThunk('catalog/fetch', async (_, { rejectWithValue }) => {
   try {
-    const cachedUsers = getCachedUsers();
-    return cachedUsers || usersData;
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    return await getUsersApi();
   } catch (error) {
     return rejectWithValue('Ошибка загрузки профилей');
   }

@@ -23,6 +23,7 @@ export const UserCard: React.FC<UserCardProps> = ({
   wantsToLearn,
   _id,
   birthdayDate,
+  age,
   description,
   showLike = true,
   showDescription = false,
@@ -34,6 +35,10 @@ export const UserCard: React.FC<UserCardProps> = ({
   const alreadyRequested = hasSentRequest(_id);
   const learnSkill = wantsToLearn.slice(0, 2);
   const moreSkills = wantsToLearn.length - learnSkill.length;
+  const cityName = city?.trim() ? city : '';
+  const ageText =
+    typeof age === 'number' ? String(age) : birthdayDate ? calculateAge(birthdayDate) : '';
+  const cityAndAge = [cityName, ageText].filter(Boolean).join(', ');
   const isLiked = useSelector(state => selectIsLiked(state, _id));
 
   const handleLikeClick = () => {
@@ -60,7 +65,7 @@ export const UserCard: React.FC<UserCardProps> = ({
         )}
         <div className={styles.userInfo}>
           <p className={styles.userName}>{name}</p>
-          <p className={styles.userCityAndAge}>{`${city}, ${calculateAge(birthdayDate)}`}</p>
+          {cityAndAge && <p className={styles.userCityAndAge}>{cityAndAge}</p>}
         </div>
       </div>
       <div className={styles.bodyCard}>
@@ -68,7 +73,7 @@ export const UserCard: React.FC<UserCardProps> = ({
         <div className={styles.teach}>
           <p className={styles.pointCard}>Может научить:</p>
           <div className={styles.skills}>
-            {canTeach ? <Skill type={canTeach.category}>{canTeach.name}</Skill> : ''}
+            {canTeach?.name ? <Skill type={canTeach.category}>{canTeach.name}</Skill> : ''}
           </div>
         </div>
         <div className={styles.teach}>
