@@ -35,6 +35,7 @@ const initialState = {
     subcategoryId: undefined,
     skillSubCategory: undefined,
     userId: undefined,
+    categoryId: undefined,
   },
   error: undefined,
   emailConflictError: undefined,

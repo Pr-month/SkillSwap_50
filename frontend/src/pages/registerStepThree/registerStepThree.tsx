@@ -13,23 +13,23 @@ import { resetStepThreeData, updateStepThreeData } from '@/services/slices/regis
 import { RegistrationInfoPanel } from '@/shared/ui/registrationInfoPanel/registrationInfoPanel';
 import { stepActions } from '@/services/slices/stepSlice';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  getCategoriesSelector,
-  getSubcategoriesByCategory,
-  getSubcategoryIdByName,
-} from '@/services/slices/skillsSlice';
-import { SkillSubcategory } from '@/entities/skill/model/types';
+import { getCategories } from '@/services/slices/categoriesSlice';
 
 export const RegisterStepThree: FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
-  const rawSkills = useSelector(getCategoriesSelector);
-  const skills = rawSkills.map(category => ({
-    label: category,
-    value: category,
-  }));
   const defaultValues = useSelector(state => state.register.stepThreeData);
+
+  const categories = useSelector(state => state.categories.categories);
+  const loading = useSelector(state => state.categories.loading);
+  const error = useSelector(state => state.categories.error);
+
+  useEffect(() => {
+    if (categories.length === 0 && !loading && !error) {
+      dispatch(getCategories());
+    }
+  }, [dispatch, categories.length, loading, error]);
 
   const schema = yup.object({
     skillName: yup
@@ -38,7 +38,7 @@ export const RegisterStepThree: FC = () => {
       .matches(/^[а-яёА-ЯЁ\s]+$/, 'Только кириллические символы')
       .min(3, 'Минимум 3 символа')
       .max(50, 'Максимум 50 символов'),
-    skillCategory: yup.string().required('Укажите категорию навыка').oneOf(rawSkills),
+    skillCategory: yup.string().required('Укажите категорию навыка'),
     skillSubCategory: yup.string().required('Подкатегория обязательна'),
     description: yup.string().required('Введите описание навыка').max(500, 'Максимум 500 символов'),
     images: yup
@@ -76,27 +76,17 @@ export const RegisterStepThree: FC = () => {
   });
 
   const selectedCategory = watch('skillCategory') || '';
-  const rawSubcategories = useSelector(state =>
-    getSubcategoriesByCategory(state, selectedCategory),
-  );
 
   const subcategoryOptions = useMemo(() => {
-    return (rawSubcategories ?? []).map((category: string) => ({
-      label: category,
-      value: category,
-    }));
-  }, [rawSubcategories]);
-  const subcategoryId = useSelector(state =>
-    getSubcategoryIdByName(state, watch('skillSubCategory')),
-  );
-  useEffect(() => {
-    if (subcategoryOptions.length > 0) {
-      setValue('skillSubCategory', subcategoryOptions[0].value);
-      clearErrors('skillSubCategory');
-    } else {
-      setValue('skillSubCategory', '');
-    }
-  }, [subcategoryOptions, clearErrors, setValue]);
+    const matchingCategory = categories.find(category => category.id.toString() === selectedCategory);
+    return matchingCategory
+      ? matchingCategory.children.map(subcategory => ({ label: subcategory.name, value: (subcategory.id).toString() }))
+      : [];
+  }, [categories, selectedCategory]);
+
+  const categoryOptions = useMemo(() => {
+    return categories.map(category => ({ label: category.name, value: category.id.toString() }));
+  }, [categories]);
 
   const prepareImages = async (img: File[] | undefined) => {
     const files: File[] = img ?? [];
@@ -118,15 +108,18 @@ export const RegisterStepThree: FC = () => {
     dispatch(stepActions.prevStep());
   };
   const submitForm = async (data: yup.InferType<typeof schema>) => {
+    const foundCategory = categories.find(category => category.id.toString() === data.skillCategory);
+    const foundSubCategory = foundCategory?.children.find(subCategory => subCategory.id.toString() === data.skillSubCategory);
     dispatch(
       updateStepThreeData({
         ...data,
         images: await prepareImages(data.images),
-        skillCategory: data.skillCategory,
+        skillCategory: foundCategory?.name,
         customSkillId: String(Math.random()),
-        skillSubCategory: data.skillSubCategory as SkillSubcategory<typeof data.skillCategory>,
-        subcategoryId: subcategoryId,
+        skillSubCategory: foundSubCategory?.name,
+        subcategoryId: data.skillSubCategory,
         userId: String(Math.random()),
+        categoryId: Number(data.skillSubCategory),
       }),
     );
     navigate('/register/preview', { state: { background: location } });
@@ -156,11 +149,16 @@ export const RegisterStepThree: FC = () => {
             render={({ field }) => (
               <CustomSelect
                 {...field}
-                options={skills}
+                options={categoryOptions}
                 className={styles.fixedHeight}
                 id="gender"
                 title="Категория навыка"
                 placeholder="Выберите категорию навыка"
+                onChange={value => {
+                  field.onChange(value);
+                  setValue('skillSubCategory', '');
+                  trigger('skillSubCategory');
+                }}
                 error={errors.skillCategory?.message}
                 onFocus={() => clearErrors('skillCategory')}
               />

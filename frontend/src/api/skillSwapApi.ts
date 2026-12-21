@@ -1,3 +1,4 @@
+import type { Category } from '@/entities/category/model/types';
 import { Skill } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
 import { TLoginResponse } from '@/shared/utils/api';
@@ -370,3 +371,5 @@ const changeRequestStatus = (id: number, status: 'accepted' | 'rejected') =>
 
 export const acceptRequestApi = (id: number) => changeRequestStatus(id, 'accepted');
 export const rejectRequestApi = (id: number) => changeRequestStatus(id, 'rejected');
+
+export const getCategoriesApi = () => requestWithAuth<Category[]>(`${API_BASE_URL}/categories`);

@@ -9,6 +9,7 @@ import { registrationReducer } from '@/services/slices/registrationSlice';
 import { catalogReducer } from '@/services/slices/catalogSlice';
 import { exchangeReducer } from '@/services/slices/exchangeSlice';
 import { skillsReducer } from '../slices/skillsSlice';
+import { categoriesReducer } from '../slices/categoriesSlice';
 
 import stepsSlice from '@/services/slices/stepSlice';
 import filtersReducer from '@/services/slices/filtersSlice';
@@ -22,6 +23,7 @@ export const rootReducer = combineSlices({
   exchange: exchangeReducer,
   skills: skillsReducer,
   [stepsSlice.name]: stepsSlice.reducer,
+  categories: categoriesReducer,
   filters: filtersReducer,
   likes: likeReducer,
   [authSlice.name]: authSlice.reducer,

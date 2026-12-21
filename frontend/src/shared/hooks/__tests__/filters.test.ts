@@ -114,6 +114,7 @@ const mockState = (filters: Partial<RootState['filters']>, searchQuery = ''): Ro
   register: {} as RootState['register'],
   exchange: {} as RootState['exchange'],
   skills: {} as RootState['skills'],
+  categories: {} as RootState['categories'],
   step: {} as RootState['step'],
   likes: {} as RootState['likes'],
   authUser: {} as RootState['authUser'],
