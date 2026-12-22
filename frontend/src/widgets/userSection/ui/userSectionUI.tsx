@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { resolveBackendFileUrl } from '@/shared/utils/backendFile';
 import React from 'react';
 import styles from './userSection.module.css';
 import { UserCard } from '@/widgets/userCard/userCard';
@@ -49,15 +51,19 @@ export const UserSectionUI: React.FC<UserSectionUIProps> = ({
         <>
           <div className={styles.usersGrid}>
             {skills.map(skill => (
-              <article key={skill.id} className={cardStyles.cardContainer}>
+              <Link to={'/skill/' + skill.id} key={skill.id} className={cardStyles.cardContainer}>
                 <div className={cardStyles.headerCard}>
                   {skill.skillImages?.[0] && (
-                    <img src={skill.skillImages[0]} alt={skill.name} className={cardStyles.image} />
+                    <img
+                      src={resolveBackendFileUrl(skill.skillImages[0])}
+                      alt={skill.name}
+                      className={cardStyles.image}
+                    />
                   )}
                   <p className={cardStyles.userName}>{skill.name}</p>
                 </div>
                 <div className={cardStyles.bodyCard}>{skill.description}</div>
-              </article>
+              </Link>
             ))}
           </div>
           {hasMore && (

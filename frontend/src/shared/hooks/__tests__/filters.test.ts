@@ -9,7 +9,7 @@ const mockUsers: User[] = [
     _id: '1',
     name: 'Иван',
     image: 'image1.jpg',
-    city: { id: 1, name: 'Москва' },
+    city: 'Москва',
     gender: 'male',
     birthdayDate: '1990-01-01',
     description: 'Опытный маркетолог',
@@ -39,7 +39,7 @@ const mockUsers: User[] = [
     _id: '2',
     name: 'Мария',
     image: 'image2.jpg',
-    city: { id: 2, name: 'Санкт-Петербург' },
+    city: 'Санкт-Петербург',
     gender: 'female',
     birthdayDate: '1992-05-15',
     description: 'Преподаватель английского',
@@ -69,7 +69,7 @@ const mockUsers: User[] = [
     _id: '3',
     name: 'Алексей',
     image: 'image3.jpg',
-    city: { id: 1, name: 'Москва' },
+    city: 'Москва',
     gender: 'male',
     birthdayDate: '1988-11-20',
     description: 'Фитнес-тренер',
@@ -180,7 +180,7 @@ describe('Фильтрация карточек навыков', () => {
       const state = mockState({ city: ['1'] });
       const result = selectFilteredUsers(state);
       expect(result).toHaveLength(2);
-      expect(result.every(user => typeof user.city === 'object' && user.city?.id === 1)).toBe(true);
+      expect(result.every(user => user.city === 'Москва')).toBe(true);
     });
   });
 

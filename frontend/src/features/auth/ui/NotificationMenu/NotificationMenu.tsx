@@ -33,6 +33,9 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
   const outgoing = useSelector(selectFromUserExchangeRequest);
   const rejectedOutgoing = useSelector(selectRejectedOutgoing);
 
+  const liveIncoming = useSelector(selectExchageRequests).filter(
+    req => req.type === 'incoming' && req.message && !incoming.some(item => item.id === req.id),
+  );
   if (!isOpen) return null;
   //{
   /* Временные моковые данные */

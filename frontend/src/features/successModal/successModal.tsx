@@ -36,7 +36,7 @@ const SuccessModal = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <Modal
-      title={'Ваше предложение создано'}
+      title={location.state?.warning || 'Ваше предложение создано'}
       type="confirmation"
       image={done}
       onClose={handleDone}

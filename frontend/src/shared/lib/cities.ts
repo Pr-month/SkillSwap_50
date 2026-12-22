@@ -320,8 +320,7 @@ export const russianCities = [
   'Жигулёвск',
 ];
 
-const cityName = (city: (typeof usersData)[number]['city']) =>
-  typeof city === 'string' ? city : city?.name ?? '';
+const cityName = (city: (typeof usersData)[number]['city']) => city ?? '';
 
 export const cities = [...usersData]
   .sort((a, b) => cityName(a.city).localeCompare(cityName(b.city)))

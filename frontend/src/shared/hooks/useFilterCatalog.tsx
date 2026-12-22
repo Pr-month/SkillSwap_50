@@ -5,7 +5,6 @@ import { User } from '@/entities/user/model/types';
 import { CityOption } from '@/api/skillSwapApi';
 
 const getAuthorCityId = (city: User['city'], cityOptions: CityOption[]): string | null => {
-  if (city && typeof city === 'object') return String(city.id);
   if (typeof city === 'string') {
     const matchedCity = cityOptions.find(option => option.name === city);
     return matchedCity ? String(matchedCity.id) : null;

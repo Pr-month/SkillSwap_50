@@ -23,7 +23,7 @@ export const UserCard: React.FC<UserCardProps> = ({
   canTeach,
   wantsToLearn,
   _id,
-  age,
+  authorId,
   birthdayDate,
   age,
   description,
@@ -37,10 +37,6 @@ export const UserCard: React.FC<UserCardProps> = ({
   const alreadyRequested = hasSentRequest(authorId ?? _id);
   const learnSkill = wantsToLearn.slice(0, 2);
   const moreSkills = wantsToLearn.length - learnSkill.length;
-  const cityName = city?.trim() ? city : '';
-  const ageText =
-    typeof age === 'number' ? String(age) : birthdayDate ? calculateAge(birthdayDate) : '';
-  const cityAndAge = [cityName, ageText].filter(Boolean).join(', ');
   const isLiked = useSelector(state => selectIsLiked(state, _id));
   const cityName = city?.trim() ?? '';
   const ageText =

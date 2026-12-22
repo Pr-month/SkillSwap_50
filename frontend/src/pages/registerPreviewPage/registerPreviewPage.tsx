@@ -4,39 +4,14 @@ import { stepActions } from '@/services/slices/stepSlice';
 import { useDispatch, useSelector } from '@/services/store/store';
 import { getErrorStatus } from '@/shared/utils/errorMessage';
 import { TeachableSkill } from '@/widgets/skillCard/skillCard';
-import { FC, useRef, useState } from 'react';
+import { FC } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-
-const toIsoDate = (birthdate?: string) => {
-  if (!birthdate) return undefined;
-  const [day, month, year] = birthdate.split('.');
-  if (!day || !month || !year) return undefined;
-  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-};
-
-const resolveCategoryId = async (categoryName?: string, subcategoryName?: string) => {
-  const categories = await getCategoriesApi();
-  const subcategory = categories
-    .flatMap(category => category.children)
-    .find(child => child.name === subcategoryName);
-  if (subcategory) return subcategory.id;
-
-  const category = categories.find(item => item.name === categoryName);
-  if (category) return category.id;
-
-  throw new Error('Не удалось определить категорию навыка');
-};
 
 const RegisterPreviewPage: FC = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const { stepOneData, stepTwoData, stepThreeData } = useSelector(state => state.register);
-  const [error, setError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const registrationDone = useRef(false);
-  const accessToken = useRef('');
-  const registrationSnapshot = useRef<TFullRegistrationData | null>(null);
   const isOpen = Object.values(stepThreeData).every(
     value => value !== undefined && (Array.isArray(value) ? value.length > 0 : true),
   );
@@ -52,7 +27,7 @@ const RegisterPreviewPage: FC = () => {
 
   const handleSuccess = async () => {
     try {
-      await dispatch(
+      const result = await dispatch(
         registerUser({
           ...stepOneData,
           ...stepTwoData,
@@ -61,7 +36,7 @@ const RegisterPreviewPage: FC = () => {
       ).unwrap();
 
       navigate('/register/success', {
-        state: { background: location },
+        state: { background: location, warning: result.skillImagesError },
       });
     } catch (error) {
       // Занятый email — единственная ошибка, при которой возвращаем пользователя

@@ -240,9 +240,7 @@ describe('skillSwapApi', () => {
 
   test('получает похожих пользователей по GET /skills/:id/similar', async () => {
     document.cookie = 'accessToken=similar-token; path=/';
-    const users = [
-      { id: 8, name: 'Мария', about: null, avatar: '/uploads/maria.jpg', city: null },
-    ];
+    const users = [{ id: 8, name: 'Мария', about: null, avatar: '/uploads/maria.jpg', city: null }];
     fetchMock.mockResolvedValue(new Response(JSON.stringify(users), { status: 200 }));
 
     await expect(getSimilarUsersApi(42)).resolves.toEqual(users);
@@ -328,7 +326,7 @@ describe('skillSwapApi', () => {
     await expect(getUsersApi()).resolves.toEqual(users);
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/users/all');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/users');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({
       headers: { Authorization: 'Bearer old-access' },
     });

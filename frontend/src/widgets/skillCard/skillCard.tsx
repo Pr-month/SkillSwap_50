@@ -1,3 +1,4 @@
+import { useSelector } from '@/services/store/store';
 import { useState, useCallback, useMemo } from 'react';
 // import { useAuth } from '@/features/auth/context/AuthContext'; //временно заменён на жёсткое значение
 import { Dropdown } from '@/shared/ui/dropdown/dropdown';

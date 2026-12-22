@@ -4,7 +4,6 @@ export type User = {
   createdAt: string | number | Date;
   _id: string;
   authorId?: string;
-  age?: number | null;
   name: string;
   image: string | File[];
   city: string;

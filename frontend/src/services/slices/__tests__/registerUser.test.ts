@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { registerUserApi, uploadImagesApi } from '@/api/skillSwapApi';
+import { createSkillApi, registerUserApi, uploadImagesApi } from '@/api/skillSwapApi';
 import { setCookie } from '@/shared/utils/cookies';
 import {
   getRegisterUserData,
@@ -8,6 +8,7 @@ import {
 } from '../registrationSlice';
 
 vi.mock('@/api/skillSwapApi', () => ({
+  createSkillApi: vi.fn(),
   registerUserApi: vi.fn(),
   uploadImagesApi: vi.fn(),
 }));
@@ -98,6 +99,12 @@ describe('registerUser', () => {
       cityId: 42,
       gender: 'FEMALE',
     });
+    expect(createSkillApi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        categoryId: 7,
+        skillImages: ['/uploads/first.png', '/uploads/second.jpg'],
+      }),
+    );
     expect(uploadImagesApi).toHaveBeenCalledWith([
       expect.objectContaining({ name: 'skill-image-1.png', type: 'image/png' }),
       expect.objectContaining({ name: 'skill-image-2.jpg', type: 'image/jpeg' }),

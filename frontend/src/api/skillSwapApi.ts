@@ -1,6 +1,5 @@
 import type { Category } from '@/entities/category/model/types';
 import { Skill } from '@/entities/skill/model/types';
-import { User } from '@/entities/user/model/types';
 import { TLoginResponse } from '@/shared/utils/api';
 import { getCookie, setCookie } from '@/shared/utils/cookies';
 import { notifySessionExpired } from '@/shared/utils/session';
@@ -261,9 +260,7 @@ export const getSkillByIdApi = async (id: string | number): Promise<TSkillDetail
  * Убирает навык из избранного текущего пользователя.
  * Бэкенд возвращает обновлённый навык в том же конверте, что и GET /skills/:id.
  */
-export const removeSkillFromFavoriteApi = async (
-  id: string | number,
-): Promise<TSkillDetails> => {
+export const removeSkillFromFavoriteApi = async (id: string | number): Promise<TSkillDetails> => {
   const body = await requestWithAuth<TSkillDetailsResponse>(
     `${API_BASE_URL}/skills/${encodeURIComponent(String(id))}/favorite`,
     { method: 'DELETE' },
@@ -293,7 +290,7 @@ export const getCitiesApi = (search: string, signal?: AbortSignal): Promise<TCit
 };
 
 export const getUsersApi = async () => {
-  return requestWithAuth<User[]>(`${API_BASE_URL}/users/all`);
+  return requestWithAuth<CatalogUserResponse[]>(`${API_BASE_URL}/users`);
 };
 
 export const getCurrentUserApi = (): Promise<TCurrentUser> => {
@@ -481,3 +478,69 @@ export const acceptRequestApi = (id: number) => changeRequestStatus(id, 'accepte
 export const rejectRequestApi = (id: number) => changeRequestStatus(id, 'rejected');
 
 export const getCategoriesApi = () => requestWithAuth<Category[]>(`${API_BASE_URL}/categories`);
+
+export type CityOption = TCity;
+export type CatalogUserResponse = {
+  id: number;
+  name: string;
+  about: string | null;
+  city: { id: number; name: string } | null;
+  gender: 'MALE' | 'FEMALE' | null;
+  avatar: string | null;
+  age: number | null;
+};
+export type CatalogSkill = {
+  id: number;
+  name: string;
+  description: string | null;
+  skillImages: string[] | null;
+  authorId: number;
+  likedByUserIds: string[] | null;
+};
+
+type SkillsPageResponse = {
+  skills: CatalogSkill[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+export const getSkillsPageApi = async (offset: number, limit: number, signal?: AbortSignal) => {
+  const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  return requestWithAuth<SkillsPageResponse>(API_BASE_URL + '/skills?' + params, { signal });
+};
+
+export const getCatalogSkillsApi = async () => {
+  const items: CatalogSkill[] = [];
+  while (true) {
+    const page = await getSkillsPageApi(items.length, 100);
+    items.push(...page.skills);
+    if (!page.skills.length || items.length >= page.total) return items;
+  }
+};
+
+export const addSkillToFavoriteApi = async (id: string | number): Promise<TSkillDetails> => {
+  const body = await requestWithAuth<TSkillDetailsResponse>(
+    `${API_BASE_URL}/skills/${encodeURIComponent(String(id))}/favorite`,
+    { method: 'POST' },
+  );
+  const skill = body?.skills?.[0];
+
+  if (!skill) {
+    throw new Error('Не удалось добавить навык в избранное');
+  }
+
+  return skill;
+};
+
+export const createSkillApi = (data: {
+  name: string;
+  description: string;
+  categoryId: number;
+  skillImages: string[];
+}) =>
+  requestWithAuth(API_BASE_URL + '/skills', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });

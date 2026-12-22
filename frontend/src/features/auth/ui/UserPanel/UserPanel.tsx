@@ -1,3 +1,6 @@
+import { useRejectedRequestNotifications } from '@/shared/hooks/useRejectedRequestNotifications';
+import { useAcceptedRequestNotifications } from '@/shared/hooks/useAcceptedRequestNotifications';
+import { useNewRequestNotifications } from '@/shared/hooks/useNewRequestNotifications';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useClickOutside } from '@/shared/hooks/useClickOutside';
 import { useState, useRef, useEffect } from 'react';
@@ -10,6 +13,9 @@ import { logoutUserApi } from '@/services/thunk/authUser';
 import { resolveBackendFileUrl } from '@/shared/utils/backendFile';
 
 export const UserPanel = () => {
+  useNewRequestNotifications();
+  useAcceptedRequestNotifications();
+  useRejectedRequestNotifications();
   const { logout } = useAuth();
   const dispatch = useDispatch();
   const user = useSelector(userSliceSelectors.selectUser);

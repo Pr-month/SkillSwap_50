@@ -1,4 +1,4 @@
-import { registerUserApi, uploadImagesApi } from '@/api/skillSwapApi';
+import { createSkillApi, registerUserApi, uploadImagesApi } from '@/api/skillSwapApi';
 import type { TRegisterResponse, TRegisterUserData } from '@/api/skillSwapApi';
 import { SkillCategory, SkillSubcategory } from '@/entities/skill/model/types';
 import { User } from '@/entities/user/model/types';
@@ -95,9 +95,7 @@ const formatBirthdateForApi = (birthdate?: string): string | undefined => {
   return `${year.padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 };
 
-const mapGenderToApi = (
-  gender: TStepTwoData['gender'],
-): TRegisterUserData['gender'] => {
+const mapGenderToApi = (gender: TStepTwoData['gender']): TRegisterUserData['gender'] => {
   if (!gender) return undefined;
   return gender === 'Мужской' ? 'MALE' : 'FEMALE';
 };
@@ -126,9 +124,7 @@ export const getRegisterUserData = (data: TFullRegistrationData): TRegisterUserD
   return payload;
 };
 
-export const mapRegisteredUserToUser = (
-  registeredUser: TRegisterResponse['user'] | User,
-): User => {
+export const mapRegisteredUserToUser = (registeredUser: TRegisterResponse['user'] | User): User => {
   if ('_id' in registeredUser) {
     return registeredUser;
   }
@@ -188,6 +184,22 @@ export const registerUser = createAsyncThunk<TRegisterUserResult, TFullRegistrat
 
       const imagesResult = await uploadRegistrationImages(data.images);
 
+      if (data.skillName && data.categoryId) {
+        try {
+          await createSkillApi({
+            name: data.skillName,
+            description: data.description ?? '',
+            categoryId: data.categoryId,
+            skillImages: imagesResult.skillImages,
+          });
+        } catch {
+          return {
+            ...response,
+            ...imagesResult,
+            skillImagesError: 'Аккаунт создан, но не удалось сохранить навык',
+          };
+        }
+      }
       return { ...response, ...imagesResult };
     } catch (error) {
       return rejectWithValue(error);

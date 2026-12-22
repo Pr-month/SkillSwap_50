@@ -1,3 +1,8 @@
+import { Modal } from '@/features/modal/modal';
+import { Button } from '@/shared/ui/button/button';
+import { RadioUI } from '@/shared/ui/radio/radio';
+import { useExchange } from '@/shared/hooks/useExchange';
+import { useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import SkillCard from '@/widgets/skillCard/skillCard';
@@ -6,7 +11,12 @@ import UserInfo from '@/widgets/userInfo/userInfo';
 import styles from './skillPage.module.css';
 import { LoginRequiredModal } from '@/features/loginRequiredModal/loginRequiredModal';
 import { AlreadyProposedModal } from '@/features/alreadyProposedModal/alreadyProposedModal';
-import { getSimilarUsersApi, getSkillByIdApi, getUserByIdApi } from '@/api/skillSwapApi';
+import {
+  addSkillToFavoriteApi,
+  getSimilarUsersApi,
+  getSkillByIdApi,
+  getUserByIdApi,
+} from '@/api/skillSwapApi';
 import type { TPublicUser, TSkillDetails } from '@/api/skillSwapApi';
 import type { User } from '@/entities/user/model/types';
 import { toAuthorUser, toSimilarUser, toTeachableSkill } from './skillPage.utils';
@@ -17,7 +27,9 @@ const SkillPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const dispatch = useDispatch();
   const currentUserId = useSelector(state => state.authUser.data?._id);
-  const [modalState, setModalState] = useState<'none' | 'login' | 'alreadyProposed'>('none');
+  const [modalState, setModalState] = useState<
+    'none' | 'login' | 'chooseSkill' | 'alreadyProposed'
+  >('none');
   const [skill, setSkill] = useState<TSkillDetails | null>(null);
   const [author, setAuthor] = useState<TPublicUser | null>(null);
   const [similarUsers, setSimilarUsers] = useState<User[]>([]);
@@ -97,6 +109,10 @@ const SkillPage: React.FC = () => {
     };
   }, [id]);
 
+  const navigate = useNavigate();
+  const authUser = useSelector(state => state.authUser.data);
+  const [selectedSkillId, setSelectedSkillId] = useState('');
+  const { sendExchangeRequest, hasSentRequest } = useExchange();
   const ownSkill = authUser?.canTeach;
   const ownSkills = ownSkill?.customSkillId && ownSkill.name?.trim() ? [ownSkill] : [];
 
@@ -106,8 +122,8 @@ const SkillPage: React.FC = () => {
   }, [authUser]);
 
   const handleConfirmExchange = () => {
-    if (!authUser || !currentUser?.canTeach) return;
-    const ownerId = currentUser._id;
+    if (!authUser || !authorUser?.canTeach) return;
+    const ownerId = authorUser._id;
     if (
       authUser._id === ownerId ||
       !ownSkills.some(skill => skill.customSkillId === selectedSkillId) ||
@@ -116,7 +132,7 @@ const SkillPage: React.FC = () => {
       return;
     }
 
-    sendExchangeRequest(ownerId, selectedSkillId, currentUser.canTeach.customSkillId);
+    sendExchangeRequest(ownerId, selectedSkillId, authorUser.canTeach.customSkillId);
     setModalState('alreadyProposed');
   };
 
@@ -188,9 +204,18 @@ const SkillPage: React.FC = () => {
 
   const currentUserLiked = Boolean(
     currentUserId &&
-      skill?.likedByUserIds?.some(likedUserId => String(likedUserId) === String(currentUserId)),
+    skill?.likedByUserIds?.some(likedUserId => String(likedUserId) === String(currentUserId)),
   );
 
+  const handleAddFavorite = async () => {
+    if (!id || !currentUserId) return;
+    setFavoriteError('');
+    try {
+      setSkill(await addSkillToFavoriteApi(id));
+    } catch {
+      setFavoriteError('Не удалось добавить навык в избранное');
+    }
+  };
   const handleRemoveFavorite = useCallback(async () => {
     if (!id || !skill || !currentUserLiked) return;
 
@@ -200,9 +225,7 @@ const SkillPage: React.FC = () => {
       setSkill(updatedSkill);
     } catch (removeError) {
       setFavoriteError(
-        typeof removeError === 'string'
-          ? removeError
-          : 'Не удалось убрать навык из избранного',
+        typeof removeError === 'string' ? removeError : 'Не удалось убрать навык из избранного',
       );
     }
   }, [currentUserLiked, dispatch, id, skill]);
@@ -236,7 +259,9 @@ const SkillPage: React.FC = () => {
             onExchangeClick={handleExchangeProposal}
             {...(currentUserLiked
               ? { isLiked: true, onLikeClick: () => void handleRemoveFavorite() }
-              : {})}
+              : currentUserId
+                ? { isLiked: false, onLikeClick: () => void handleAddFavorite() }
+                : {})}
           />
         </div>
         {similarUsers.length > 0 && <SameOffers users={similarUsers} />}

@@ -18,6 +18,7 @@ vi.mock('@/api/skillSwapApi', async importOriginal => {
   return {
     ...actual,
     registerUserApi: vi.fn(),
+    createSkillApi: vi.fn(),
   };
 });
 

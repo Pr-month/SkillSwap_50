@@ -25,6 +25,7 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
   isFiltered,
 }) => {
   const [currentCategory, setCurrentCategory] = useState<ProfileCategory | null>(null);
+  const error = useSelector(state => state.catalog.error);
   const allUsers = useSelector(selectCatalogItems) as User[];
   const likedItems = useSelector(selectLikedItems);
   const filteredUsers = useFilteredUsers() as User[];
@@ -56,7 +57,9 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
     return {
       // Для "Точное соответствие" (заглушка)
       // Так как эту часть не описали достаточно, временно тут будут обобрадаться те карточки, кому мы предложили обмен
-      match: currentUser ? usersToCategorize.filter(user => hasSentRequest(user.authorId ?? user._id)) : [],
+      match: currentUser
+        ? usersToCategorize.filter(user => hasSentRequest(user.authorId ?? user._id))
+        : [],
 
       // "Популярное" - пользователи с лайками
       popular: usersToCategorize.filter(user => likedItems[user._id] || user.likes.length > 0),
