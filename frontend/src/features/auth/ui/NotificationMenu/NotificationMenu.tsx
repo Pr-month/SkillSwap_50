@@ -126,9 +126,10 @@ export const NotificationMenu = ({ isOpen }: NotificationMenuProps) => {
         status: req.status,
         date: formatDate(req.createdAt),
         message:
-          req.status === 'accepted'
+          req.message ??
+          (req.status === 'accepted'
             ? `${req.toUserName} принял(а) ваш обмен`
-            : `${req.toUserName} отклонил(а) ваш обмен`,
+            : `${req.toUserName} отклонил(а) ваш обмен`),
         isNew: !req.isRead,
       })),
 
