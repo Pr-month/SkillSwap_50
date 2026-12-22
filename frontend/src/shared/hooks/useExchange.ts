@@ -20,7 +20,7 @@ export const useExchange = () => {
   );
 
   const sendExchangeRequest = useCallback(
-    (toUserId: string) => {
+    (toUserId: string, offeredSkillId: string, requestedSkillId: string) => {
       if (!currentUser) {
         throw new Error('Cannot send request: user not authenticated');
       }
@@ -29,6 +29,8 @@ export const useExchange = () => {
         fromUserId: currentUser._id,
         fromUserName: currentUser.name,
         toUserId,
+        offeredSkillId,
+        requestedSkillId,
         isRead: false,
         createdAt: new Date().toISOString(),
         id: `req_${Date.now()}`,

@@ -44,7 +44,8 @@ const SkillCard: React.FC<SkillCardProps> = ({
   isLiked,
   onLikeClick,
 }) => {
-  const { sendExchangeRequest, hasSentRequest } = useExchange();
+  const { hasSentRequest } = useExchange();
+  const isOwnSkill = useSelector(state => state.authUser.data?._id === ownerId);
   const alreadyRequested = hasSentRequest(ownerId);
 
   // === Извлечение изображений ===
@@ -83,9 +84,8 @@ const SkillCard: React.FC<SkillCardProps> = ({
     [totalImages],
   );
 
-  const handleClick = async () => {
-    if (alreadyRequested) return;
-    await sendExchangeRequest(ownerId);
+  const handleClick = () => {
+    if (alreadyRequested || isOwnSkill) return;
     onExchangeClick?.();
   };
 
@@ -142,7 +142,7 @@ const SkillCard: React.FC<SkillCardProps> = ({
 
             {renderButton ? (
               renderButton()
-            ) : alreadyRequested ? (
+            ) : isOwnSkill ? null : alreadyRequested ? (
               <Button onClick={() => {}} type="secondary">
                 <span className={styles.contentClock}>
                   <div className={styles.clock}></div>

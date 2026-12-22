@@ -97,21 +97,73 @@ const SkillPage: React.FC = () => {
     };
   }, [id]);
 
-  const isAuthenticated = true;
+  const ownSkill = authUser?.canTeach;
+  const ownSkills = ownSkill?.customSkillId && ownSkill.name?.trim() ? [ownSkill] : [];
 
   const handleExchangeProposal = useCallback(() => {
-    if (!isAuthenticated) {
-      setModalState('login');
-    } else {
-      setModalState('alreadyProposed');
+    setSelectedSkillId('');
+    setModalState(authUser ? 'chooseSkill' : 'login');
+  }, [authUser]);
+
+  const handleConfirmExchange = () => {
+    if (!authUser || !currentUser?.canTeach) return;
+    const ownerId = currentUser._id;
+    if (
+      authUser._id === ownerId ||
+      !ownSkills.some(skill => skill.customSkillId === selectedSkillId) ||
+      hasSentRequest(ownerId)
+    ) {
+      return;
     }
-  }, [isAuthenticated]);
+
+    sendExchangeRequest(ownerId, selectedSkillId, currentUser.canTeach.customSkillId);
+    setModalState('alreadyProposed');
+  };
 
   const renderModal = () => {
     const closeModal = () => setModalState('none');
     switch (modalState) {
       case 'login':
         return <LoginRequiredModal onClose={closeModal} />;
+      case 'chooseSkill':
+        return ownSkills.length ? (
+          <Modal type="info" title="Выберите навык для обмена" onClose={closeModal}>
+            <div className={styles.exchangeSkills}>
+              {ownSkills.map(skill => (
+                <RadioUI
+                  key={skill.customSkillId}
+                  id={`exchange-skill-${skill.customSkillId}`}
+                  name="exchange-skill"
+                  label={skill.name}
+                  checked={selectedSkillId === skill.customSkillId}
+                  onChange={() => setSelectedSkillId(skill.customSkillId)}
+                />
+              ))}
+            </div>
+            <div className={styles.exchangeButtons}>
+              <Button type="secondary" onClick={closeModal}>
+                Отмена
+              </Button>
+              <Button
+                disabled={!ownSkills.some(skill => skill.customSkillId === selectedSkillId)}
+                onClick={handleConfirmExchange}
+              >
+                Предложить обмен
+              </Button>
+            </div>
+          </Modal>
+        ) : (
+          <Modal
+            type="confirmation"
+            title="У вас нет навыков"
+            description="Добавьте свой навык, чтобы предложить обмен"
+            onClose={closeModal}
+            primaryButtonText="Добавить навык"
+            primaryButtonAction={() => navigate('/profile/skills')}
+            secondaryButtonText="Отмена"
+            secondaryButtonAction={closeModal}
+          />
+        );
       case 'alreadyProposed':
         return <AlreadyProposedModal onClose={closeModal} />;
       case 'none':

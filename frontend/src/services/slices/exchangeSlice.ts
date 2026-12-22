@@ -7,6 +7,8 @@ interface ExchangeRequest {
   fromUserId: string | number;
   fromUserName: string;
   toUserId: string | number;
+  offeredSkillId?: string;
+  requestedSkillId?: string;
   toUserName?: string;
   isRead: boolean;
   status?: 'pending' | 'accepted' | 'rejected';
