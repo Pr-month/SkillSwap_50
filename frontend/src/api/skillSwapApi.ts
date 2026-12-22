@@ -206,6 +206,20 @@ export type TCity = {
   name: string;
 };
 
+/**
+ * Пользователь из GET /skills/:id/similar. Бэкенд отдаёт только
+ * публичные поля профиля, поэтому возраст и пол могут отсутствовать.
+ */
+export type TSimilarUser = {
+  id: number;
+  name: string;
+  about: string | null;
+  city: TCity | null;
+  avatar: string | null;
+  gender?: 'MALE' | 'FEMALE' | null;
+  age?: number | null;
+};
+
 export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
   return requestWithAuth<TSkillsResponse | Skill[]>(`${API_BASE_URL}/skills`);
 };
@@ -241,6 +255,12 @@ export const getSkillByIdApi = async (id: string | number): Promise<TSkillDetail
   }
 
   return skill;
+};
+
+export const getSimilarUsersApi = (id: string | number): Promise<TSimilarUser[]> => {
+  return requestWithAuth<TSimilarUser[]>(
+    `${API_BASE_URL}/skills/${encodeURIComponent(String(id))}/similar`,
+  );
 };
 
 export const getCitiesApi = (search: string, signal?: AbortSignal): Promise<TCity[]> => {

@@ -3,19 +3,20 @@ import { useParams } from 'react-router-dom';
 import SkillCard from '@/widgets/skillCard/skillCard';
 import SameOffers from '@/widgets/sameOffers/sameOffers';
 import UserInfo from '@/widgets/userInfo/userInfo';
-import { usersData } from '@/shared/mocks/usersData';
 import styles from './skillPage.module.css';
 import { LoginRequiredModal } from '@/features/loginRequiredModal/loginRequiredModal';
 import { AlreadyProposedModal } from '@/features/alreadyProposedModal/alreadyProposedModal';
-import { getSkillByIdApi, getUserByIdApi } from '@/api/skillSwapApi';
+import { getSimilarUsersApi, getSkillByIdApi, getUserByIdApi } from '@/api/skillSwapApi';
 import type { TPublicUser, TSkillDetails } from '@/api/skillSwapApi';
-import { toAuthorUser, toTeachableSkill } from './skillPage.utils';
+import type { User } from '@/entities/user/model/types';
+import { toAuthorUser, toSimilarUser, toTeachableSkill } from './skillPage.utils';
 
 const SkillPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [modalState, setModalState] = useState<'none' | 'login' | 'alreadyProposed'>('none');
   const [skill, setSkill] = useState<TSkillDetails | null>(null);
   const [author, setAuthor] = useState<TPublicUser | null>(null);
+  const [similarUsers, setSimilarUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -59,6 +60,31 @@ const SkillPage: React.FC = () => {
     };
 
     void loadSkillAndAuthor();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) {
+      setSimilarUsers([]);
+      return;
+    }
+
+    let cancelled = false;
+    setSimilarUsers([]);
+
+    getSimilarUsersApi(id)
+      .then(users => {
+        if (cancelled) return;
+        setSimilarUsers(users.map(toSimilarUser));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Блок похожих пользователей необязателен: при ошибке просто не показываем его.
+        setSimilarUsers([]);
+      });
 
     return () => {
       cancelled = true;
@@ -121,7 +147,7 @@ const SkillPage: React.FC = () => {
             onExchangeClick={handleExchangeProposal}
           />
         </div>
-        <SameOffers currentUser={authorUser} users={usersData} />
+        {similarUsers.length > 0 && <SameOffers users={similarUsers} />}
       </div>
 
       {modalState !== 'none' && renderModal()}
