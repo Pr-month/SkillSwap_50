@@ -29,6 +29,8 @@ export interface SkillCardProps {
   onExchangeClick?: () => void;
   ownerId: string;
   ownerName?: string;
+  isLiked?: boolean;
+  onLikeClick?: () => void;
 }
 
 const SkillCard: React.FC<SkillCardProps> = ({
@@ -39,6 +41,8 @@ const SkillCard: React.FC<SkillCardProps> = ({
   className,
   onExchangeClick,
   ownerId,
+  isLiked,
+  onLikeClick,
 }) => {
   const { sendExchangeRequest, hasSentRequest } = useExchange();
   const alreadyRequested = hasSentRequest(ownerId);
@@ -109,6 +113,8 @@ const SkillCard: React.FC<SkillCardProps> = ({
               itemId={skill.customSkillId}
               className={styles.actionButton}
               ariaLabel="Понравилось"
+              isLiked={isLiked}
+              onClick={onLikeClick}
             />
             <ShareButton
               title={skill.name}

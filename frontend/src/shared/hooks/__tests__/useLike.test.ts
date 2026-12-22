@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { useSelector, type RootState } from '@/services/store/store';
-import { toggleLike } from '@/services/slices/likeSlice';
+import { removeFavorite, toggleLike } from '@/services/slices/likeSlice';
 import { selectIsLiked, selectLikesLoading } from '@/services/selectors/likeSelectors';
 import { useLike } from '../useLike';
 
@@ -16,6 +16,7 @@ vi.mock('@/services/selectors/likeSelectors', () => ({
 }));
 vi.mock('@/services/slices/likeSlice', () => ({
   toggleLike: vi.fn(),
+  removeFavorite: vi.fn(),
   reducer: () => ({
     likedItems: {},
     loading: false,
@@ -36,6 +37,7 @@ describe('useLike hook', () => {
   const itemId = 'test-item-id';
   const mockedUseSelector = vi.mocked(useSelector);
   const mockedToggleLike = vi.mocked(toggleLike);
+  const mockedRemoveFavorite = vi.mocked(removeFavorite);
   const mockedSelectIsLiked = vi.mocked(selectIsLiked);
   const mockedSelectLikesLoading = vi.mocked(selectLikesLoading);
 
@@ -44,6 +46,7 @@ describe('useLike hook', () => {
     mockDispatch.mockClear();
     mockedUseSelector.mockClear();
     mockedToggleLike.mockClear();
+    mockedRemoveFavorite.mockClear();
     mockedSelectIsLiked.mockReturnValue(false);
     mockedSelectLikesLoading.mockReturnValue(false);
   });
@@ -134,5 +137,22 @@ describe('useLike hook', () => {
     expect(mockDispatch).toHaveBeenCalledWith(thunkAction);
     expect(mockedToggleLike).toHaveBeenCalledTimes(3);
     expect(mockedToggleLike).toHaveBeenCalledWith(itemId);
+  });
+
+  test('toggleLike должен удалять лайк через DELETE, если он уже стоит', () => {
+    mockedUseSelector.mockImplementation((selector: (state: RootState) => unknown) =>
+      selector(mockRootState),
+    );
+    mockedSelectIsLiked.mockReturnValue(true);
+    const thunkAction = vi.fn();
+    mockedRemoveFavorite.mockReturnValue(thunkAction);
+
+    const { toggleLike: toggleLikeHandler } = useLike({ itemId });
+
+    toggleLikeHandler();
+
+    expect(mockDispatch).toHaveBeenCalledWith(thunkAction);
+    expect(mockedRemoveFavorite).toHaveBeenCalledWith(itemId);
+    expect(mockedToggleLike).not.toHaveBeenCalled();
   });
 });

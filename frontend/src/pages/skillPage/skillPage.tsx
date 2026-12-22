@@ -10,15 +10,20 @@ import { getSimilarUsersApi, getSkillByIdApi, getUserByIdApi } from '@/api/skill
 import type { TPublicUser, TSkillDetails } from '@/api/skillSwapApi';
 import type { User } from '@/entities/user/model/types';
 import { toAuthorUser, toSimilarUser, toTeachableSkill } from './skillPage.utils';
+import { useDispatch, useSelector } from '@/services/store/store';
+import { removeFavorite, setLike } from '@/services/slices/likeSlice';
 
 const SkillPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const dispatch = useDispatch();
+  const currentUserId = useSelector(state => state.authUser.data?._id);
   const [modalState, setModalState] = useState<'none' | 'login' | 'alreadyProposed'>('none');
   const [skill, setSkill] = useState<TSkillDetails | null>(null);
   const [author, setAuthor] = useState<TPublicUser | null>(null);
   const [similarUsers, setSimilarUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [favoriteError, setFavoriteError] = useState('');
 
   useEffect(() => {
     if (!id) {
@@ -33,6 +38,7 @@ const SkillPage: React.FC = () => {
 
     setIsLoading(true);
     setError('');
+    setFavoriteError('');
     setSkill(null);
     setAuthor(null);
 
@@ -118,6 +124,37 @@ const SkillPage: React.FC = () => {
     window.scrollTo(0, 0);
   }, [id]);
 
+  useEffect(() => {
+    if (!skill || !currentUserId) return;
+
+    const liked = (skill.likedByUserIds ?? []).some(
+      likedUserId => String(likedUserId) === String(currentUserId),
+    );
+
+    dispatch(setLike({ itemId: String(skill.id), liked }));
+  }, [currentUserId, dispatch, skill]);
+
+  const currentUserLiked = Boolean(
+    currentUserId &&
+      skill?.likedByUserIds?.some(likedUserId => String(likedUserId) === String(currentUserId)),
+  );
+
+  const handleRemoveFavorite = useCallback(async () => {
+    if (!id || !skill || !currentUserLiked) return;
+
+    setFavoriteError('');
+    try {
+      const { skill: updatedSkill } = await dispatch(removeFavorite(id)).unwrap();
+      setSkill(updatedSkill);
+    } catch (removeError) {
+      setFavoriteError(
+        typeof removeError === 'string'
+          ? removeError
+          : 'Не удалось убрать навык из избранного',
+      );
+    }
+  }, [currentUserLiked, dispatch, id, skill]);
+
   const authorUser = useMemo(
     () => (author && skill ? toAuthorUser(author, skill) : null),
     [author, skill],
@@ -145,9 +182,13 @@ const SkillPage: React.FC = () => {
             ownerId={String(skill.authorId)}
             ownerName={authorUser.name}
             onExchangeClick={handleExchangeProposal}
+            {...(currentUserLiked
+              ? { isLiked: true, onLikeClick: () => void handleRemoveFavorite() }
+              : {})}
           />
         </div>
         {similarUsers.length > 0 && <SameOffers users={similarUsers} />}
+        {favoriteError && <div className={styles.error}>{favoriteError}</div>}
       </div>
 
       {modalState !== 'none' && renderModal()}
