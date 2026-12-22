@@ -22,10 +22,9 @@ export class UpdateUserDto extends PartialType(
     type: String,
     format: 'date',
     nullable: true,
-    description:
-      'Дата рождения ISO 8601. В текущей реализации строковое значение отклоняется валидацией (400); null допускается.',
+    description: 'Дата рождения ISO 8601 (YYYY-MM-DD); null очищает значение.',
   })
-  birthdate?: Date;
+  birthdate?: string | null;
 
   @ApiPropertyOptional({
     type: 'integer',

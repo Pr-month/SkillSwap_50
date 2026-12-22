@@ -12,6 +12,11 @@ describe('UsersService', () => {
   const usersRepository = {
     find: jest.fn(),
     findOne: jest.fn(),
+    create: jest.fn(),
+    save: jest.fn(),
+  };
+  const citiesRepository = {
+    findOne: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -25,7 +30,7 @@ describe('UsersService', () => {
         },
         {
           provide: getRepositoryToken(City),
-          useValue: {},
+          useValue: citiesRepository,
         },
       ],
     }).compile();
@@ -75,5 +80,32 @@ describe('UsersService', () => {
     await expect(service.findOne(999)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('saves birthdate from a date string as a Date', async () => {
+    const city = { id: 7, name: 'Москва' };
+    const user = {
+      id: 1,
+      name: 'Иван',
+      birthdate: null,
+      city: null,
+    };
+    usersRepository.findOne.mockResolvedValue(user);
+    citiesRepository.findOne.mockResolvedValue(city);
+    let savedUser: { city: typeof city; birthdate: Date } | undefined;
+    usersRepository.save.mockImplementation((updatedUser: unknown) => {
+      savedUser = updatedUser as { city: typeof city; birthdate: Date };
+      return Promise.resolve(updatedUser);
+    });
+
+    await service.update(1, {
+      name: 'Иван',
+      birthdate: '1990-05-15',
+      cityId: city.id,
+    });
+
+    expect(savedUser?.city).toEqual(city);
+    expect(savedUser?.birthdate).toBeInstanceOf(Date);
+    expect(savedUser?.birthdate.toISOString().slice(0, 10)).toBe('1990-05-15');
   });
 });

@@ -205,6 +205,22 @@ describe('Users (e2e)', () => {
     });
   });
 
+  it('saves birthdate from an ISO date string', async () => {
+    const account = await register();
+
+    const response = await updateMe(account.accessToken)
+      .send({ birthdate: '1990-05-15' })
+      .expect(200);
+    expect(response.body).toMatchObject({
+      id: account.id,
+      birthdate: '1990-05-15',
+    });
+
+    const ownProfile = await findMe(account.accessToken).expect(200);
+    const profileBody = ownProfile.body as { age: unknown };
+    expect(typeof profileBody.age).toBe('number');
+  });
+
   it('clears the city when cityId is null', async () => {
     const account = await register();
     const city = await createCity();

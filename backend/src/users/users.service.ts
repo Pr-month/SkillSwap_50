@@ -24,7 +24,7 @@ export class UsersService {
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const { cityId, ...rest } = createUserDto;
+    const { cityId, birthdate, ...rest } = createUserDto;
 
     let city: City | null = null;
     if (cityId !== undefined && cityId !== null) {
@@ -34,7 +34,11 @@ export class UsersService {
       }
     }
 
-    const newUser = this.usersRepository.create({ ...rest, city });
+    const newUser = this.usersRepository.create({
+      ...rest,
+      city,
+      birthdate: birthdate ? new Date(birthdate) : null,
+    });
     return this.usersRepository.save(newUser);
   }
 
@@ -119,8 +123,11 @@ export class UsersService {
 
     if (updateUserDto.name !== undefined) user.name = updateUserDto.name;
     if (updateUserDto.about !== undefined) user.about = updateUserDto.about;
-    if (updateUserDto.birthdate !== undefined)
-      user.birthdate = updateUserDto.birthdate;
+    if (updateUserDto.birthdate !== undefined) {
+      user.birthdate = updateUserDto.birthdate
+        ? new Date(updateUserDto.birthdate)
+        : null;
+    }
     if (updateUserDto.gender !== undefined) user.gender = updateUserDto.gender;
     if (updateUserDto.avatar !== undefined) user.avatar = updateUserDto.avatar;
 
