@@ -36,10 +36,15 @@ export class CreateUserDto {
   @IsOptional()
   about?: string;
 
-  @ApiPropertyOptional({ type: String, format: 'date', example: '2000-01-01' })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: '2000-01-01',
+  })
   @IsDateString()
   @IsOptional()
-  birthdate?: Date;
+  birthdate?: string | null;
 
   // @IsString()
   // @IsOptional()

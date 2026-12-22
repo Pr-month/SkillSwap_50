@@ -22,10 +22,6 @@ const API_BASE_URL = (import.meta.env.VITE_SKILLSWAP_API_URL || '/api').replace(
 
 const profileData: TUpdateProfileData = {
   name: 'Анна',
-  birthdate: '1990-01-01T00:00:00.000Z',
-  gender: 'Женский',
-  city: 'Москва',
-  description: 'Описание',
 };
 
 describe('skillSwapApi', () => {
@@ -93,7 +89,9 @@ describe('skillSwapApi', () => {
 
   test('передаёт accessToken в Authorization с префиксом Bearer при обновлении профиля', async () => {
     document.cookie = 'accessToken=profile-token; path=/';
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ user: {} }), { status: 200 }));
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ id: 1, name: 'Анна' }), { status: 200 }),
+    );
 
     await updateProfileApi(profileData);
 
@@ -101,6 +99,39 @@ describe('skillSwapApi', () => {
     expect(options.headers).toMatchObject({
       Authorization: 'Bearer profile-token',
     });
+  });
+
+  test('отправляет на PATCH /users/me только переданные поля профиля', async () => {
+    document.cookie = 'accessToken=profile-token; path=/';
+    const changes: TUpdateProfileData = {
+      name: 'Анна',
+      about: 'Новое описание',
+      birthdate: '1990-01-01',
+      gender: 'FEMALE',
+      cityId: 42,
+    };
+    const updatedUser = {
+      id: 1,
+      name: 'Анна',
+      email: 'anna@example.com',
+      about: 'Новое описание',
+      birthdate: '1990-01-01',
+      city: { id: 42, name: 'Казань' },
+      gender: 'FEMALE',
+      avatar: null,
+    };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(updatedUser), { status: 200 }));
+
+    await expect(updateProfileApi(changes)).resolves.toEqual(updatedUser);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/users/me`);
+    expect(options.method).toBe('PATCH');
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer profile-token',
+      'Content-Type': 'application/json;charset=utf-8',
+    });
+    expect(JSON.parse(String(options.body))).toEqual(changes);
   });
 
   test('передаёт Bearer-токен в запросе каталога', async () => {

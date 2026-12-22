@@ -371,23 +371,36 @@ export const logoutUserApi = async (): Promise<void> => {
   return checkResponse<void>(res);
 };
 
-// Добавляем тип для обновления профиля
+/**
+ * Тело PATCH /users/me: отправляем только изменённые поля профиля.
+ * Город передаётся идентификатором, поэтому название города нужно
+ * предварительно сопоставить с городом из GET /cities.
+ */
 export type TUpdateProfileData = {
+  name?: string;
+  about?: string;
+  birthdate?: string;
+  gender?: 'MALE' | 'FEMALE';
+  cityId?: number;
+};
+
+export type TUpdatedUser = {
+  id: number;
   name: string;
-  birthdate: string;
-  gender: 'Мужской' | 'Женский';
-  city: string;
-  description: string;
-  avatar?: string;
+  email: string;
+  about: string | null;
+  birthdate: string | null;
+  city: TCity | null;
+  gender: 'MALE' | 'FEMALE' | null;
+  avatar: string | null;
+  role?: string;
 };
 
-export type TUpdateProfileResponse = {
-  user: User;
-};
+export type TUpdateProfileResponse = TUpdatedUser;
 
-// Добавляем метод для обновления профиля
+/** Обновляет профиль текущего пользователя. Возвращает сохранённые данные. */
 export const updateProfileApi = (data: TUpdateProfileData): Promise<TUpdateProfileResponse> => {
-  return requestWithAuth<TUpdateProfileResponse>(`${API_BASE_URL}/profile`, {
+  return requestWithAuth<TUpdateProfileResponse>(`${API_BASE_URL}/users/me`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
