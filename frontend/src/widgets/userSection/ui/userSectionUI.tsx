@@ -4,12 +4,15 @@ import { UserCard } from '@/widgets/userCard/userCard';
 import { InfiniteScroll } from '../../../features/scroll/infiniteScroll/infiniteScroll';
 import { User } from '@/entities/user/model/types';
 import { Button } from '@/shared/ui/button/button';
+import type { CatalogSkill } from '@/api/skillSwapApi';
+import cardStyles from '@/widgets/userCard/userCard.module.css';
 
 interface UserSectionUIProps {
   displayTitle: string;
   buttonText: string;
   buttonAction?: () => void;
   users: User[];
+  skills?: CatalogSkill[];
   onLoadMore?: () => void;
   loading?: boolean;
   isRecommended?: boolean;
@@ -21,12 +24,13 @@ export const UserSectionUI: React.FC<UserSectionUIProps> = ({
   buttonText,
   buttonAction,
   users,
+  skills,
   onLoadMore,
   loading,
   isRecommended = false,
   hasMore = false, // По умолчанию false — безопасно
 }) => {
-  if (users.length === 0) return null;
+  if (skills === undefined && users.length === 0) return null;
 
   return (
     <div className={styles.category}>
@@ -41,7 +45,30 @@ export const UserSectionUI: React.FC<UserSectionUIProps> = ({
         )}
       </div>
 
-      {isRecommended ? (
+      {skills !== undefined ? (
+        <>
+          <div className={styles.usersGrid}>
+            {skills.map(skill => (
+              <article key={skill.id} className={cardStyles.cardContainer}>
+                <div className={cardStyles.headerCard}>
+                  {skill.skillImages?.[0] && (
+                    <img src={skill.skillImages[0]} alt={skill.name} className={cardStyles.image} />
+                  )}
+                  <p className={cardStyles.userName}>{skill.name}</p>
+                </div>
+                <div className={cardStyles.bodyCard}>{skill.description}</div>
+              </article>
+            ))}
+          </div>
+          {hasMore && (
+            <div className={styles.customButton}>
+              <Button type="secondary" onClick={onLoadMore} disabled={loading}>
+                Показать ещё
+              </Button>
+            </div>
+          )}
+        </>
+      ) : isRecommended ? (
         <InfiniteScroll
           items={users}
           renderItem={user => <UserCard {...user} />}

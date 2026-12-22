@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { UserSectionUI } from './ui/userSectionUI';
 import { User } from '@/entities/user/model/types';
+import type { CatalogSkill } from '@/api/skillSwapApi';
 
 interface UserSectionProps {
   title: string;
   users: User[];
+  skills?: CatalogSkill[];
   isFiltered?: boolean;
   showAllButton?: boolean;
   count?: number;
@@ -18,6 +20,7 @@ interface UserSectionProps {
 export const UserSection: React.FC<UserSectionProps> = ({
   title,
   users,
+  skills,
   isFiltered = false,
   showAllButton = true,
   count = 0,
@@ -59,6 +62,7 @@ export const UserSection: React.FC<UserSectionProps> = ({
       buttonText={buttonText}
       buttonAction={showAllButton ? handleButtonClick : undefined}
       users={sortedUsers}
+      skills={skills}
       onLoadMore={onLoadMore}
       loading={loading}
       isRecommended={!isFiltered}
