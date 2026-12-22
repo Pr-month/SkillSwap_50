@@ -199,6 +199,8 @@ export type TCurrentUser = {
   age: number | null;
 };
 
+export type TPublicUser = TCurrentUser;
+
 export type TCity = {
   id: number;
   name: string;
@@ -206,6 +208,39 @@ export type TCity = {
 
 export const getSkillsApi = async (): Promise<TSkillsResponse | Skill[]> => {
   return requestWithAuth<TSkillsResponse | Skill[]>(`${API_BASE_URL}/skills`);
+};
+
+export type TSkillDetails = {
+  id: number;
+  name: string;
+  description: string | null;
+  skillImages: string[] | null;
+  authorId: number;
+  likedByUserIds: string[] | null;
+};
+
+type TSkillDetailsResponse = {
+  skills: TSkillDetails[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+/**
+ * Получает навык по id. Бэкенд отдаёт его в том же конверте,
+ * что и список, поэтому берём единственный элемент из skills.
+ */
+export const getSkillByIdApi = async (id: string | number): Promise<TSkillDetails> => {
+  const body = await requestWithAuth<TSkillDetailsResponse>(
+    `${API_BASE_URL}/skills/${encodeURIComponent(String(id))}`,
+  );
+  const skill = body.skills?.[0];
+
+  if (!skill) {
+    throw new Error('Навык не найден');
+  }
+
+  return skill;
 };
 
 export const getCitiesApi = (search: string, signal?: AbortSignal): Promise<TCity[]> => {
@@ -223,6 +258,14 @@ export const getUsersApi = async () => {
 
 export const getCurrentUserApi = (): Promise<TCurrentUser> => {
   return requestWithAuth<TCurrentUser>(`${API_BASE_URL}/users/me`);
+};
+
+/**
+ * Получает публичный профиль автора навыка.
+ * Доступен без токена, но с токеном использует общий механизм обновления сессии.
+ */
+export const getUserByIdApi = (id: number | string): Promise<TPublicUser> => {
+  return requestWithAuth<TPublicUser>(`${API_BASE_URL}/users/${encodeURIComponent(String(id))}`);
 };
 
 export type LoginData = {
@@ -269,9 +312,7 @@ export type TRegisterResponse = {
   refreshToken: string;
 };
 
-export const registerUserApi = async (
-  data: TRegisterUserData,
-): Promise<TRegisterResponse> => {
+export const registerUserApi = async (data: TRegisterUserData): Promise<TRegisterResponse> => {
   const res = await fetch(`${API_BASE_URL}/auth/register`, {
     method: 'POST',
     headers: {

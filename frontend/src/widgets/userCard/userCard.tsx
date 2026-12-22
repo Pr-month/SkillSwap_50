@@ -1,7 +1,7 @@
 import { Skill } from '@/shared/ui/skill/skill.tsx';
 import styles from './userCard.module.css';
 import { Button } from '@/shared/ui/button/button';
-import { calculateAge } from '@/shared/lib/helpers/data';
+import { calculateAge, formatAge } from '@/shared/lib/helpers/data';
 import { User } from '@/entities/user/model/types';
 import { useDispatch, useSelector } from '@/services/store/store';
 import { selectIsLiked } from '@/services/selectors/likeSelectors';
@@ -23,6 +23,7 @@ export const UserCard: React.FC<UserCardProps> = ({
   canTeach,
   wantsToLearn,
   _id,
+  age,
   birthdayDate,
   description,
   showLike = true,
@@ -36,6 +37,10 @@ export const UserCard: React.FC<UserCardProps> = ({
   const learnSkill = wantsToLearn.slice(0, 2);
   const moreSkills = wantsToLearn.length - learnSkill.length;
   const isLiked = useSelector(state => selectIsLiked(state, _id));
+  const cityName = city?.trim() ?? '';
+  const ageText =
+    typeof age === 'number' ? formatAge(age) : birthdayDate ? calculateAge(birthdayDate) : '';
+  const cityAndAge = [cityName, ageText].filter(Boolean).join(', ');
 
   const handleLikeClick = () => {
     dispatch(toggleLike(_id));
@@ -61,31 +66,32 @@ export const UserCard: React.FC<UserCardProps> = ({
         )}
         <div className={styles.userInfo}>
           <p className={styles.userName}>{name}</p>
-          <p className={styles.userCityAndAge}>{`${city}, ${calculateAge(birthdayDate)}`}</p>
+          {cityAndAge && <p className={styles.userCityAndAge}>{cityAndAge}</p>}
         </div>
       </div>
       <div className={styles.bodyCard}>
-        {showDescription && <p className={styles.description}>{description}</p>}
-        <div className={styles.teach}>
-          <p className={styles.pointCard}>Может научить:</p>
-          <div className={styles.skills}>
-            {canTeach ? <Skill type={canTeach.category}>{canTeach.name}</Skill> : ''}
+        {showDescription && description && <p className={styles.description}>{description}</p>}
+        {canTeach?.name && (
+          <div className={styles.teach}>
+            <p className={styles.pointCard}>Может научить:</p>
+            <div className={styles.skills}>
+              <Skill type={canTeach.category}>{canTeach.name}</Skill>
+            </div>
           </div>
-        </div>
-        <div className={styles.teach}>
-          <p className={styles.pointCard}>Хочет научиться:</p>
-          <div className={styles.skills}>
-            {learnSkill &&
-              learnSkill.map(skill => (
+        )}
+        {learnSkill.length > 0 && (
+          <div className={styles.teach}>
+            <p className={styles.pointCard}>Хочет научиться:</p>
+            <div className={styles.skills}>
+              {learnSkill.map(skill => (
                 <Skill type={skill.category} key={skill.customSkillId}>
                   {skill.name}
                 </Skill>
               ))}
-            {wantsToLearn.length > 2 && (
-              <Skill type={'Остальные категории'}>{`+ ${moreSkills}`}</Skill>
-            )}
+              {moreSkills > 0 && <Skill type={'Остальные категории'}>{`+ ${moreSkills}`}</Skill>}
+            </div>
           </div>
-        </div>
+        )}
       </div>
       {showDetails &&
         (alreadyRequested ? (

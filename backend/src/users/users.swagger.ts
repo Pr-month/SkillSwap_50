@@ -60,21 +60,23 @@ export function ApiGetCurrentUser() {
   );
 }
 
-/** Описывает фактический строковый ответ оставшейся заглушки. */
+/** Описывает получение публичного профиля пользователя по ID. */
 export function ApiGetUserById() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Получить пользователя по ID (заглушка)',
+      summary: 'Получить публичный профиль пользователя по ID',
       description:
-        'Пока возвращает строку, а не профиль. Данные в БД не запрашиваются; значение ID преобразуется в число без проверки.',
+        'Публичный endpoint для страницы навыка. Возвращает имя, аватар, город, возраст и информацию о себе. Email, пароль и служебные поля не возвращаются.',
     }),
-    ApiParam({ name: 'id', type: String, example: '1' }),
-    ApiOkResponse({
-      content: {
-        'text/html': {
-          schema: { type: 'string', example: 'This action returns a #1 user' },
-        },
-      },
+    ApiParam({ name: 'id', type: Number, example: 1 }),
+    ApiOkResponse({ type: UserResponseDto }),
+    ApiBadRequestResponse({
+      type: UsersErrorResponseDto,
+      description: 'ID пользователя должен быть положительным целым числом',
+    }),
+    ApiNotFoundResponse({
+      type: UsersErrorResponseDto,
+      description: 'Пользователь не найден',
     }),
   );
 }

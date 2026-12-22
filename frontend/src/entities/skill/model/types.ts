@@ -11,7 +11,14 @@ export type Skill = {
   };
 }[SkillCategory];
 
-export type CustomSkill = Skill & {
+export type CustomSkill = (
+  | Skill
+  | {
+      category: 'Остальные категории';
+      subcategory: '';
+      subcategoryId: '';
+    }
+) & {
   name: string;
   image: string[] | File[];
   description: string;

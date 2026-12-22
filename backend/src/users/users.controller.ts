@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Body,
+  ParseIntPipe,
   Patch,
   Param,
   Req,
@@ -41,8 +42,8 @@ export class UsersController {
 
   @Get(':id')
   @ApiGetUserById()
-  findOne(@Param('id') id: string) {
-    return this.usersService.findOne(+id);
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.findOne(id);
   }
 
   @UseGuards(AccessTokenGuard)

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   getCitiesApi,
   getCurrentUserApi,
+  getSkillByIdApi,
   getSkillsApi,
+  getUserByIdApi,
   getUsersApi,
   loginUserApi,
   logoutUserApi,
@@ -41,7 +43,9 @@ describe('skillSwapApi', () => {
   });
 
   test('возвращает тело успешного ответа как есть, без success и data', async () => {
-    const body = [{ category: 'Бизнес и карьера', subcategory: 'Продажи и переговоры', subcategoryId: 'bc003' }];
+    const body = [
+      { category: 'Бизнес и карьера', subcategory: 'Продажи и переговоры', subcategoryId: 'bc003' },
+    ];
     fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
 
     await expect(getSkillsApi()).resolves.toEqual(body);
@@ -68,9 +72,9 @@ describe('skillSwapApi', () => {
     const error = { statusCode: 401, message: 'Неверный email или пароль' };
     fetchMock.mockResolvedValue(new Response(JSON.stringify(error), { status: 401 }));
 
-    await expect(loginUserApi({ email: 'anna@example.com', password: 'password123' })).rejects.toEqual(
-      error,
-    );
+    await expect(
+      loginUserApi({ email: 'anna@example.com', password: 'password123' }),
+    ).rejects.toEqual(error);
   });
 
   test('возвращает тело ответа, если у response нет метода text()', async () => {
@@ -80,9 +84,9 @@ describe('skillSwapApi', () => {
       json: vi.fn().mockResolvedValue(body),
     });
 
-    await expect(loginUserApi({ email: 'anna@example.com', password: 'password123' })).resolves.toEqual(
-      body,
-    );
+    await expect(
+      loginUserApi({ email: 'anna@example.com', password: 'password123' }),
+    ).resolves.toEqual(body);
   });
 
   test('передаёт accessToken в Authorization с префиксом Bearer при обновлении профиля', async () => {
@@ -128,6 +132,57 @@ describe('skillSwapApi', () => {
     });
 
     const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).not.toHaveProperty('Authorization');
+  });
+
+  test('получает навык по id из конверта skills', async () => {
+    const skill = {
+      id: 42,
+      name: 'Игра на барабанах',
+      description: 'Учу играть с нуля',
+      skillImages: ['/uploads/drums.jpg'],
+      authorId: 7,
+      likedByUserIds: [],
+    };
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [skill], total: 1, offset: 0, limit: 1 }), {
+        status: 200,
+      }),
+    );
+
+    await expect(getSkillByIdApi(42)).resolves.toEqual(skill);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/skills/42`);
+    expect(options.headers).not.toHaveProperty('Authorization');
+  });
+
+  test('отклоняет ответ GET /skills/:id с пустым списком', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [], total: 0, offset: 0, limit: 1 }), {
+        status: 200,
+      }),
+    );
+
+    await expect(getSkillByIdApi(42)).rejects.toThrow('Навык не найден');
+  });
+
+  test('получает публичный профиль автора по GET /users/:id', async () => {
+    const author = {
+      id: 7,
+      name: 'Иван',
+      about: 'Люблю ритм и кофе',
+      city: { id: 1, name: 'Санкт-Петербург' },
+      gender: 'MALE',
+      avatar: '/uploads/avatar.jpg',
+      age: 34,
+    };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(author), { status: 200 }));
+
+    await expect(getUserByIdApi(7)).resolves.toEqual(author);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/users/7`);
     expect(options.headers).not.toHaveProperty('Authorization');
   });
 
@@ -177,10 +232,9 @@ describe('skillSwapApi', () => {
         }),
       )
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
-          { status: 200 },
-        ),
+        new Response(JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }), {
+          status: 200,
+        }),
       )
       .mockResolvedValueOnce(new Response(JSON.stringify(users), { status: 200 }));
 
@@ -252,10 +306,9 @@ describe('skillSwapApi', () => {
     fetchMock
       .mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }))
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
-          { status: 200 },
-        ),
+        new Response(JSON.stringify({ accessToken: 'new-access', refreshToken: 'new-refresh' }), {
+          status: 200,
+        }),
       )
       .mockResolvedValueOnce(new Response(JSON.stringify(error), { status: 401 }));
 
@@ -298,9 +351,7 @@ describe('skillSwapApi', () => {
     );
 
     await expect(Promise.all([firstRequest, secondRequest])).resolves.toEqual([users, users]);
-    expect(
-      fetchMock.mock.calls.filter(([url]) => url === '/api/auth/refresh'),
-    ).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/refresh')).toHaveLength(1);
   });
 
   test('отправляет email и password на POST /auth/login', async () => {

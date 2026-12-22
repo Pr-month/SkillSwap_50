@@ -44,19 +44,20 @@ export class UsersService {
       order: { id: 'ASC' },
     });
 
-    return users.map((user) => ({
-      id: user.id,
-      name: user.name,
-      about: user.about,
-      city: user.city,
-      gender: user.gender,
-      avatar: user.avatar,
-      age: calculateAge(user.birthdate),
-    }));
+    return users.map((user) => this.toProfile(user));
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} user`;
+  async findOne(id: number) {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      relations: { city: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Пользователь не найден');
+    }
+
+    return this.toProfile(user);
   }
 
   async findMe(id: number) {
@@ -69,6 +70,11 @@ export class UsersService {
       throw new NotFoundException('Пользователь не найден');
     }
 
+    return this.toProfile(user);
+  }
+
+  /** Публичные поля профиля без email, пароля, токенов и ролей. */
+  private toProfile(user: User) {
     return {
       id: user.id,
       name: user.name,

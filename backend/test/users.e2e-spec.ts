@@ -131,6 +131,35 @@ describe('Users (e2e)', () => {
     }
   });
 
+  it('returns a public profile by id without requiring a token', async () => {
+    const account = await register('Public profile');
+    const city = await createCity();
+    await updateMe(account.accessToken).send({ cityId: city.id }).expect(200);
+
+    const response = await http().get(`/users/${account.id}`).expect(200);
+
+    expect(response.body).toEqual({
+      id: account.id,
+      name: account.name,
+      about: null,
+      city,
+      gender: null,
+      avatar: null,
+      age: null,
+    });
+    expect(response.body).not.toHaveProperty('email');
+    expect(response.body).not.toHaveProperty('password');
+    expect(response.body).not.toHaveProperty('refreshToken');
+  });
+
+  it('returns 404 for an unknown user id', async () => {
+    await http().get('/users/999999').expect(404);
+  });
+
+  it('rejects a non-numeric user id', async () => {
+    await http().get('/users/not-a-number').expect(400);
+  });
+
   it.each([
     ['get', '/users/me'],
     ['patch', '/users/me'],
