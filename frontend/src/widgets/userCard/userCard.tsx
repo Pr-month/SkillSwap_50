@@ -33,7 +33,7 @@ export const UserCard: React.FC<UserCardProps> = ({
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { hasSentRequest } = useExchange();
-  const alreadyRequested = hasSentRequest(_id);
+  const alreadyRequested = hasSentRequest(authorId ?? _id);
   const learnSkill = wantsToLearn.slice(0, 2);
   const moreSkills = wantsToLearn.length - learnSkill.length;
   const isLiked = useSelector(state => selectIsLiked(state, _id));

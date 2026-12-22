@@ -2,7 +2,7 @@ import React from 'react';
 import { FiltersPanel } from '@/widgets/filters-panel/filtersPanel';
 import styles from './catalogPage.module.css';
 import { skillsCategories } from '@/shared/lib/categories';
-import { cities } from '@/shared/lib/cities';
+import { selectCatalogItems } from '@/services/selectors/catalogSelectors';
 import SelectedFilters from '@/shared/ui/selectedFilters/selectedFilters';
 import Catalog from '@/widgets/catalog/catalog';
 import RequestPanel from '@/widgets/requestPanel/requestPanel';
