@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FiltersPanel } from '@/widgets/filters-panel/filtersPanel';
 import styles from './catalogPage.module.css';
 import { skillsCategories } from '@/shared/lib/categories';
@@ -6,12 +6,13 @@ import { selectCatalogItems } from '@/services/selectors/catalogSelectors';
 import SelectedFilters from '@/shared/ui/selectedFilters/selectedFilters';
 import Catalog from '@/widgets/catalog/catalog';
 import RequestPanel from '@/widgets/requestPanel/requestPanel';
-import { useSelector } from '@/services/store/store';
+import { useDispatch, useSelector } from '@/services/store/store';
 import { userSliceSelectors } from '@/services/slices/authSlice';
 import { getSkillsErrorStatusSelector } from '@/services/slices/skillsSlice';
 import ErrorPage from '@/pages/ErrorPage/ErrorPage';
 
 export const CatalogPage: React.FC = () => {
+  const dispatch = useDispatch();
   // Получаем данные пользователя из Redux
   const user = useSelector(userSliceSelectors.selectUser);
   const skillsErrorStatus = useSelector(getSkillsErrorStatusSelector);

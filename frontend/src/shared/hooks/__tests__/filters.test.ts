@@ -9,7 +9,7 @@ const mockUsers: User[] = [
     _id: '1',
     name: 'Иван',
     image: 'image1.jpg',
-    city: 'Москва',
+    city: { id: 1, name: 'Москва' },
     gender: 'male',
     birthdayDate: '1990-01-01',
     description: 'Опытный маркетолог',
@@ -39,7 +39,7 @@ const mockUsers: User[] = [
     _id: '2',
     name: 'Мария',
     image: 'image2.jpg',
-    city: 'Санкт-Петербург',
+    city: { id: 2, name: 'Санкт-Петербург' },
     gender: 'female',
     birthdayDate: '1992-05-15',
     description: 'Преподаватель английского',
@@ -69,7 +69,7 @@ const mockUsers: User[] = [
     _id: '3',
     name: 'Алексей',
     image: 'image3.jpg',
-    city: 'Москва',
+    city: { id: 1, name: 'Москва' },
     gender: 'male',
     birthdayDate: '1988-11-20',
     description: 'Фитнес-тренер',
@@ -109,6 +109,10 @@ const mockState = (filters: Partial<RootState['filters']>, searchQuery = ''): Ro
     gender: 'any',
     city: [],
     skill: [],
+    cityOptions: [
+      { id: 1, name: 'Москва' },
+      { id: 2, name: 'Санкт-Петербург' },
+    ],
     ...filters,
   },
   register: {} as RootState['register'],
@@ -173,9 +177,10 @@ describe('Фильтрация карточек навыков', () => {
 
   describe('Фильтрация по городу', () => {
     test('Только Москва', () => {
-      const state = mockState({ city: ['Москва'] });
+      const state = mockState({ city: ['1'] });
       const result = selectFilteredUsers(state);
       expect(result).toHaveLength(2);
+      expect(result.every(user => typeof user.city === 'object' && user.city?.id === 1)).toBe(true);
     });
   });
 
@@ -209,7 +214,7 @@ describe('Фильтрация карточек навыков', () => {
     test('Мужчины из Москвы, которые могут учить маркетингу', () => {
       const state = mockState({
         gender: 'male',
-        city: ['Москва'],
+        city: ['1'],
         mode: 'can-teach',
         skill: ['Маркетинг и реклама'],
       });

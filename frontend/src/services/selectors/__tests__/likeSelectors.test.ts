@@ -41,7 +41,7 @@ const mockState: RootState = {
   skills: { skills: [], loading: false, error: undefined },
   categories: { categories: [], loading: false, error: undefined },
   step: { currentStep: 1, totalSteps: 1 },
-  filters: { mode: 'all', gender: 'any', city: [], skill: [] },
+  filters: { mode: 'all', gender: 'any', city: [], skill: [], cityOptions: [] },
   likes: { likedItems: { 'item-1': true, 'item-2': false }, loading: true, error: 'Ошибка' },
   authUser: { data: null, authStatus: RequestStatus.Idle, userCheck: false },
 };

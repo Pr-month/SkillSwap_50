@@ -8,7 +8,7 @@ type FilterType = 'mode' | 'gender' | 'city' | 'skill';
 
 const SelectedFilters = () => {
   const dispatch = useDispatch();
-  const { mode, gender, city, skill } = useSelector((state: RootState) => state.filters);
+  const { mode, gender, city, skill, cityOptions } = useSelector((state: RootState) => state.filters);
 
   const handleRemove = (type: FilterType, value?: string) => {
     dispatch(removeFilter({ type, value }));
@@ -31,7 +31,7 @@ const SelectedFilters = () => {
     ...city.map(c => ({
       type: 'city',
       value: c,
-      label: c,
+      label: cityOptions?.find(option => String(option.id) === c)?.name ?? c,
     })),
 
     ...skill.map(s => ({

@@ -17,7 +17,7 @@ import { setSearchQuery } from '@/services/slices/catalogSlice';
 
 interface FiltersPanelProps {
   skillsCategories: SkillsCategories;
-  cities: City;
+  cities: City[];
 }
 
 export const FiltersPanel = ({ skillsCategories, cities }: FiltersPanelProps) => {
@@ -100,9 +100,17 @@ export const FiltersPanel = ({ skillsCategories, cities }: FiltersPanelProps) =>
 
         <CheckboxDropdownSection
           title="Город"
-          categories={cities}
-          selectedCategories={city}
-          onCategoryChange={cities => dispatch(setCities(cities))}
+          categories={cities.map(item => item.name)}
+          selectedCategories={cities
+            .filter(item => city.includes(String(item.id)))
+            .map(item => item.name)}
+          onCategoryChange={names =>
+            dispatch(
+              setCities(
+                cities.filter(item => names.includes(item.name)).map(item => String(item.id)),
+              ),
+            )
+          }
           isSimpleList={true}
         />
       </div>
