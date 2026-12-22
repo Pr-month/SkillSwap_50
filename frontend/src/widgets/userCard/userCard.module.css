@@ -6,7 +6,8 @@
   align-items: center;
   row-gap: 20px;
   box-sizing: border-box;
-  width: 324px;
+  width: 100%;
+  max-width: 324px;
   height: auto;
   border: none;
   border-radius: var(--user-card-container-border-radius);
