@@ -1,5 +1,8 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { RootState } from '@/services/store/store';
+import { removeSkillFromFavoriteApi } from '@/api/skillSwapApi';
+import type { TSkillDetails } from '@/api/skillSwapApi';
+import { getErrorMessage } from '@/shared/utils/errorMessage';
 
 interface LikeState {
   likedItems: Record<string, boolean>;
@@ -62,6 +65,41 @@ export const toggleLike = createAsyncThunk(
   },
 );
 
+/**
+ * Убирает навык из избранного на бэкенде. Локальный лайк снимается
+ * только после успешного ответа DELETE /skills/:id/favorite.
+ */
+export const removeFavorite = createAsyncThunk<
+  { itemId: string; skill: TSkillDetails },
+  string,
+  { rejectValue: string }
+>('likes/removeFavorite', async (itemId, { rejectWithValue }) => {
+  try {
+    const skill = await removeSkillFromFavoriteApi(itemId);
+
+    for (const storageKey of ['likedSkills', 'likedUsers']) {
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (!saved) continue;
+
+        const parsed = JSON.parse(saved);
+        const updated = Array.isArray(parsed)
+          ? parsed.filter((id: unknown) => String(id) !== itemId)
+          : [];
+        localStorage.setItem(storageKey, JSON.stringify(updated));
+      } catch (storageError) {
+        // Навык уже удалён на бэкенде, поэтому ошибка localStorage не должна
+        // оставлять закрашенное сердечко в интерфейсе.
+        console.error(`Failed to update ${storageKey}:`, storageError);
+      }
+    }
+
+    return { itemId, skill };
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error, 'Не удалось убрать навык из избранного'));
+  }
+});
+
 const likeSlice = createSlice({
   name: 'likes',
   initialState,
@@ -101,6 +139,19 @@ const likeSlice = createSlice({
         state.likedItems[itemId] = liked;
       })
       .addCase(toggleLike.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(removeFavorite.pending, state => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(removeFavorite.fulfilled, (state, action) => {
+        state.loading = false;
+        state.error = null;
+        state.likedItems[action.payload.itemId] = false;
+      })
+      .addCase(removeFavorite.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
       });

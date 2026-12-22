@@ -1,6 +1,17 @@
 import { describe, expect, beforeEach, vi } from 'vitest';
 import { configureStore, ThunkDispatch, Action } from '@reduxjs/toolkit';
-import likeReducer, { setLike, clearLikes, initializeLikes, toggleLike } from '../likeSlice';
+import likeReducer, {
+  setLike,
+  clearLikes,
+  initializeLikes,
+  toggleLike,
+  removeFavorite,
+} from '../likeSlice';
+import { removeSkillFromFavoriteApi } from '@/api/skillSwapApi';
+
+vi.mock('@/api/skillSwapApi', () => ({
+  removeSkillFromFavoriteApi: vi.fn(),
+}));
 
 // Определение типа состояния
 interface RootState {
@@ -180,6 +191,55 @@ describe('likeSlice', () => {
       expect(state.error).toBeNull();
       expect(state.loading).toBe(false);
       expect(state.likedItems['1']).toBe(true);
+    });
+  });
+
+  describe('удаление навыка из избранного', () => {
+    const skill = {
+      id: 42,
+      name: 'Игра на барабанах',
+      description: null,
+      skillImages: null,
+      authorId: 7,
+      likedByUserIds: [],
+    };
+
+    beforeEach(() => {
+      vi.mocked(removeSkillFromFavoriteApi).mockReset();
+    });
+
+    test('снимает лайк после успешного DELETE /skills/:id/favorite', async () => {
+      localStorage.setItem('likedSkills', JSON.stringify(['1', '42']));
+      localStorage.setItem('likedUsers', JSON.stringify(['42', '3']));
+      await dispatch(initializeLikes());
+      vi.mocked(removeSkillFromFavoriteApi).mockResolvedValue(skill);
+
+      const result = await dispatch(removeFavorite('42'));
+      const state = store.getState().likes;
+
+      expect(result.type).toBe(removeFavorite.fulfilled.type);
+      expect(removeSkillFromFavoriteApi).toHaveBeenCalledWith('42');
+      expect(state.likedItems['42']).toBe(false);
+      expect(state.error).toBeNull();
+      expect(JSON.parse(localStorage.getItem('likedSkills') || '[]')).toEqual(['1']);
+      expect(JSON.parse(localStorage.getItem('likedUsers') || '[]')).toEqual(['3']);
+    });
+
+    test('оставляет лайк, если DELETE завершился ошибкой', async () => {
+      localStorage.setItem('likedSkills', JSON.stringify(['42']));
+      await dispatch(initializeLikes());
+      vi.mocked(removeSkillFromFavoriteApi).mockRejectedValue({
+        statusCode: 404,
+        message: 'Навык не в избранном',
+      });
+
+      const result = await dispatch(removeFavorite('42'));
+      const state = store.getState().likes;
+
+      expect(result.type).toBe(removeFavorite.rejected.type);
+      expect(state.likedItems['42']).toBe(true);
+      expect(state.error).toBe('Навык не в избранном');
+      expect(JSON.parse(localStorage.getItem('likedSkills') || '[]')).toEqual(['42']);
     });
   });
 });

@@ -9,6 +9,7 @@ import {
   getUsersApi,
   loginUserApi,
   logoutUserApi,
+  removeSkillFromFavoriteApi,
   registerUserApi,
   updateProfileApi,
   uploadImageApi,
@@ -166,6 +167,44 @@ describe('skillSwapApi', () => {
     );
 
     await expect(getSkillByIdApi(42)).rejects.toThrow('Навык не найден');
+  });
+
+  test('убирает навык из избранного по DELETE /skills/:id/favorite', async () => {
+    document.cookie = 'accessToken=favorite-token; path=/';
+    const skill = {
+      id: 42,
+      name: 'Игра на барабанах',
+      description: null,
+      skillImages: null,
+      authorId: 7,
+      likedByUserIds: [],
+    };
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [skill], total: 1, offset: 0, limit: 1 }), {
+        status: 200,
+      }),
+    );
+
+    await expect(removeSkillFromFavoriteApi(42)).resolves.toEqual(skill);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/skills/42/favorite`);
+    expect(options.method).toBe('DELETE');
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer favorite-token',
+    });
+  });
+
+  test('отклоняет ответ DELETE /skills/:id/favorite с пустым списком', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [], total: 0, offset: 0, limit: 1 }), {
+        status: 200,
+      }),
+    );
+
+    await expect(removeSkillFromFavoriteApi(42)).rejects.toThrow(
+      'Не удалось убрать навык из избранного',
+    );
   });
 
   test('получает похожих пользователей по GET /skills/:id/similar', async () => {

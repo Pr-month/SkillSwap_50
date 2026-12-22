@@ -257,6 +257,26 @@ export const getSkillByIdApi = async (id: string | number): Promise<TSkillDetail
   return skill;
 };
 
+/**
+ * Убирает навык из избранного текущего пользователя.
+ * Бэкенд возвращает обновлённый навык в том же конверте, что и GET /skills/:id.
+ */
+export const removeSkillFromFavoriteApi = async (
+  id: string | number,
+): Promise<TSkillDetails> => {
+  const body = await requestWithAuth<TSkillDetailsResponse>(
+    `${API_BASE_URL}/skills/${encodeURIComponent(String(id))}/favorite`,
+    { method: 'DELETE' },
+  );
+  const skill = body?.skills?.[0];
+
+  if (!skill) {
+    throw new Error('Не удалось убрать навык из избранного');
+  }
+
+  return skill;
+};
+
 export const getSimilarUsersApi = (id: string | number): Promise<TSimilarUser[]> => {
   return requestWithAuth<TSimilarUser[]>(
     `${API_BASE_URL}/skills/${encodeURIComponent(String(id))}/similar`,
