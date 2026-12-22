@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SkillPage from '../skillPage';
-import { getSkillByIdApi, getUserByIdApi } from '@/api/skillSwapApi';
+import { getSimilarUsersApi, getSkillByIdApi, getUserByIdApi } from '@/api/skillSwapApi';
 import authSlice from '@/services/slices/authSlice';
 import { exchangeReducer } from '@/services/slices/exchangeSlice';
 import likeReducer from '@/services/slices/likeSlice';
@@ -14,13 +14,16 @@ vi.mock('@/widgets/skillCard/skillCard', () => ({
 }));
 
 vi.mock('@/widgets/sameOffers/sameOffers', () => ({
-  default: () => <div data-testid="same-offers" />,
+  default: ({ users }: { users: Array<{ name: string }> }) => (
+    <div data-testid="same-offers">{users.map(user => user.name).join(', ')}</div>
+  ),
 }));
 
 vi.mock('@/api/skillSwapApi', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/skillSwapApi')>();
   return {
     ...actual,
+    getSimilarUsersApi: vi.fn(),
     getSkillByIdApi: vi.fn(),
     getUserByIdApi: vi.fn(),
   };
@@ -43,6 +46,16 @@ const author = {
   gender: 'MALE' as const,
   avatar: '/uploads/avatar.jpg',
   age: 34,
+};
+
+const similarUser = {
+  id: 8,
+  name: 'Мария',
+  about: 'Учусь играть на барабанах',
+  avatar: '/uploads/maria.jpg',
+  city: { id: 2, name: 'Москва' },
+  gender: 'FEMALE' as const,
+  age: 25,
 };
 
 const renderSkillPage = () => {
@@ -70,6 +83,7 @@ describe('SkillPage', () => {
     vi.clearAllMocks();
     localStorage.clear();
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    vi.mocked(getSimilarUsersApi).mockResolvedValue([]);
     vi.mocked(getSkillByIdApi).mockResolvedValue(skill);
     vi.mocked(getUserByIdApi).mockResolvedValue(author);
   });
@@ -110,5 +124,32 @@ describe('SkillPage', () => {
     renderSkillPage();
 
     expect(await screen.findByText('Пользователь не найден')).toBeInTheDocument();
+  });
+
+  it('запрашивает похожих пользователей и показывает блок', async () => {
+    vi.mocked(getSimilarUsersApi).mockResolvedValue([similarUser]);
+
+    renderSkillPage();
+
+    expect(await screen.findByTestId('same-offers')).toHaveTextContent('Мария');
+    expect(getSimilarUsersApi).toHaveBeenCalledWith('42');
+  });
+
+  it('не показывает блок, если похожих пользователей нет', async () => {
+    renderSkillPage();
+
+    expect(await screen.findByText('Иван')).toBeInTheDocument();
+    await waitFor(() => expect(getSimilarUsersApi).toHaveBeenCalledWith('42'));
+    expect(screen.queryByTestId('same-offers')).not.toBeInTheDocument();
+  });
+
+  it('не показывает блок, если запрос похожих пользователей завершился ошибкой', async () => {
+    vi.mocked(getSimilarUsersApi).mockRejectedValue(new Error('Ошибка запроса'));
+
+    renderSkillPage();
+
+    expect(await screen.findByText('Иван')).toBeInTheDocument();
+    await waitFor(() => expect(getSimilarUsersApi).toHaveBeenCalledWith('42'));
+    expect(screen.queryByTestId('same-offers')).not.toBeInTheDocument();
   });
 });

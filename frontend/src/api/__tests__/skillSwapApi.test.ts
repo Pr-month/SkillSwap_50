@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   getCitiesApi,
   getCurrentUserApi,
+  getSimilarUsersApi,
   getSkillByIdApi,
   getSkillsApi,
   getUserByIdApi,
@@ -165,6 +166,22 @@ describe('skillSwapApi', () => {
     );
 
     await expect(getSkillByIdApi(42)).rejects.toThrow('Навык не найден');
+  });
+
+  test('получает похожих пользователей по GET /skills/:id/similar', async () => {
+    document.cookie = 'accessToken=similar-token; path=/';
+    const users = [
+      { id: 8, name: 'Мария', about: null, avatar: '/uploads/maria.jpg', city: null },
+    ];
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(users), { status: 200 }));
+
+    await expect(getSimilarUsersApi(42)).resolves.toEqual(users);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/skills/42/similar`);
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer similar-token',
+    });
   });
 
   test('получает публичный профиль автора по GET /users/:id', async () => {
