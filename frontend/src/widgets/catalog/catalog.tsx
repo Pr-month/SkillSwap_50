@@ -190,9 +190,10 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
   if (displayMode !== 'default') {
     const currentUsers = getCurrentUsers();
     const shouldRenderEmpty = currentUsers.length === 0;
+    const isFilteredView = displayMode === 'auto-filter' || displayMode === 'forced-filter';
 
     return (
-      <div className={styles.catalog}>
+      <div className={`${styles.catalog} ${isFilteredView ? styles.catalogFiltered : ''}`}>
         {displayMode === 'category' && (
           <button onClick={handleBack} className={styles.backButton}>
             ← Назад к категориям

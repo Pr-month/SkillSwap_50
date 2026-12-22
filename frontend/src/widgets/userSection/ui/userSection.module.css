@@ -15,7 +15,13 @@
 
 .usersGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(324px, 1fr));
+
+  /*
+   * auto-fill (а не auto-fit) сохраняет пустые колонки, поэтому одна или две
+   * карточки занимают только свои колонки и не растягиваются на всю строку.
+   * При этом на десктопе остаётся три карточки в ряд.
+   */
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 24px;
 }
 
@@ -23,11 +29,5 @@
 @media (max-width: 767px) {
   .usersGrid {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (min-width: 768px) and (max-width: 1023px) {
-  .usersGrid {
-    grid-template-columns: repeat(2, 1fr);
   }
 }
