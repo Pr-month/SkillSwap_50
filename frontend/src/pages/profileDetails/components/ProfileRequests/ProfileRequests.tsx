@@ -12,6 +12,9 @@ import styles from './ProfileRequests.module.css';
 import { getErrorMessage } from '@/shared/utils/errorMessage';
 import { useCallback, useEffect, useState } from 'react';
 
+const FALLBACK_USER_NAME = 'Пользователь';
+const FALLBACK_SKILL_TITLE = 'Навык не указан';
+
 export function ProfileRequests() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -65,14 +68,22 @@ export function ProfileRequests() {
   };
 
   if (isLoading) {
-    return <p className={styles.emptyText}>Загрузка заявок...</p>;
+    return (
+      <p className={styles.emptyText} role="status">
+        Загрузка заявок...
+      </p>
+    );
   }
 
   if (requests.length === 0) {
     return (
       <div className={styles.emptyContainer}>
         <p className={styles.emptyText}>К сожалению, на данный момент, заявок на обмен нет</p>
-        {error && <div className={styles.emptyText}>{error}</div>}
+        {error && (
+          <p className={styles.errorText} role="alert">
+            {error}
+          </p>
+        )}
         <Button type="primary" onClick={() => navigate('/')}>
           На главную
         </Button>
@@ -82,34 +93,50 @@ export function ProfileRequests() {
 
   return (
     <div className={styles.container}>
-      {error && <div className={styles.emptyText}>{error}</div>}
-      {requests.map(request => (
-        <div key={request.id} className={styles.container}>
-          <p className={styles.emptyText}>
-            {request.sender?.name || 'Пользователь'} предлагает обмен
-            {request.offeredSkill?.title ? `: ${request.offeredSkill.title}` : ''}
-            {request.requestedSkill?.title ? ` на ${request.requestedSkill.title}` : ''}
-          </p>
-          {request.status === 'pending' && (
-            <>
-              <Button
-                type="primary"
-                disabled={busyId !== null}
-                onClick={() => acceptRequest(request.id)}
-              >
-                Принять
-              </Button>
-              <Button
-                type="secondary"
-                disabled={busyId !== null}
-                onClick={() => rejectRequest(request.id)}
-              >
-                Отклонить
-              </Button>
-            </>
-          )}
-        </div>
-      ))}
+      {error && (
+        <p className={styles.errorText} role="alert">
+          {error}
+        </p>
+      )}
+      <ul className={styles.list}>
+        {requests.map(request => (
+          <li key={request.id} className={styles.requestCard}>
+            <h3 className={styles.senderName}>{request.sender?.name || FALLBACK_USER_NAME}</h3>
+            <dl className={styles.skills}>
+              <div className={styles.skillRow}>
+                <dt className={styles.skillLabel}>Предлагает</dt>
+                <dd className={styles.skillTitle}>
+                  {request.offeredSkill?.title || FALLBACK_SKILL_TITLE}
+                </dd>
+              </div>
+              <div className={styles.skillRow}>
+                <dt className={styles.skillLabel}>Хочет научиться</dt>
+                <dd className={styles.skillTitle}>
+                  {request.requestedSkill?.title || FALLBACK_SKILL_TITLE}
+                </dd>
+              </div>
+            </dl>
+            {request.status === 'pending' && (
+              <div className={styles.actions}>
+                <Button
+                  type="primary"
+                  disabled={busyId !== null}
+                  onClick={() => acceptRequest(request.id)}
+                >
+                  Принять
+                </Button>
+                <Button
+                  type="secondary"
+                  disabled={busyId !== null}
+                  onClick={() => rejectRequest(request.id)}
+                >
+                  Отклонить
+                </Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

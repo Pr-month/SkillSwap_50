@@ -464,6 +464,10 @@ export type IncomingRequest = {
   requestedSkill?: { title: string };
 };
 
+/**
+ * Входящие заявки текущего пользователя.
+ * Для каждой заявки бэкенд возвращает отправителя и оба навыка обмена.
+ */
 export const getIncomingRequestsApi = (): Promise<IncomingRequest[]> =>
   requestWithAuth<IncomingRequest[]>(`${API_BASE_URL}/requests/incoming`);
 
