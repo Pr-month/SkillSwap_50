@@ -47,8 +47,14 @@ export class UpdatedUserResponseDto extends UserProfileFieldsDto {
   @ApiProperty({ format: 'email', example: 'user@example.com' })
   email!: string;
 
-  @ApiProperty({ type: String, format: 'date', nullable: true })
-  birthdate!: Date | null;
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: '1990-05-15',
+    description: 'Дата рождения в формате YYYY-MM-DD',
+  })
+  birthdate!: string | null;
 
   @ApiProperty({ enum: UserRole })
   role!: UserRole;

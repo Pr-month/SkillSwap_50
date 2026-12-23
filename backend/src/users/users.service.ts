@@ -14,6 +14,16 @@ import { calculateAge } from '../common/utils/calculate-age';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import * as bcrypt from 'bcrypt';
 
+/**
+ * Оставляет от ISO-даты только календарную часть YYYY-MM-DD.
+ * Время и смещение часового пояса к дате рождения не относятся.
+ */
+function normalizeBirthdate(value: string | null | undefined): string | null {
+  if (!value) return null;
+
+  return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : value;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -37,7 +47,7 @@ export class UsersService {
     const newUser = this.usersRepository.create({
       ...rest,
       city,
-      birthdate: birthdate ? new Date(birthdate) : null,
+      birthdate: normalizeBirthdate(birthdate),
     });
     return this.usersRepository.save(newUser);
   }
@@ -124,9 +134,7 @@ export class UsersService {
     if (updateUserDto.name !== undefined) user.name = updateUserDto.name;
     if (updateUserDto.about !== undefined) user.about = updateUserDto.about;
     if (updateUserDto.birthdate !== undefined) {
-      user.birthdate = updateUserDto.birthdate
-        ? new Date(updateUserDto.birthdate)
-        : null;
+      user.birthdate = normalizeBirthdate(updateUserDto.birthdate);
     }
     if (updateUserDto.gender !== undefined) user.gender = updateUserDto.gender;
     if (updateUserDto.avatar !== undefined) user.avatar = updateUserDto.avatar;
