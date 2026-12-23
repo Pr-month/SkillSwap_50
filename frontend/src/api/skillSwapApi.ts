@@ -240,6 +240,8 @@ type TSkillDetailsResponse = {
   limit: number;
 };
 
+const SKILLS_PAGE_SIZE = 100;
+
 /**
  * Получает навык по id. Бэкенд отдаёт его в том же конверте,
  * что и список, поэтому берём единственный элемент из skills.
@@ -252,6 +254,65 @@ export const getSkillByIdApi = async (id: string | number): Promise<TSkillDetail
 
   if (!skill) {
     throw new Error('Навык не найден');
+  }
+
+  return skill;
+};
+
+/**
+ * Возвращает навыки пользователя. Отдельного фильтра по автору у GET /skills
+ * нет, поэтому читаем страницы и отбираем нужные на клиенте.
+ */
+export const getSkillsByAuthorApi = async (authorId: string | number): Promise<TSkillDetails[]> => {
+  const targetAuthorId = String(authorId);
+  if (!targetAuthorId) return [];
+
+  const ownSkills: TSkillDetails[] = [];
+  let offset = 0;
+
+  while (true) {
+    const body = await requestWithAuth<TSkillDetailsResponse>(
+      `${API_BASE_URL}/skills?offset=${offset}&limit=${SKILLS_PAGE_SIZE}`,
+    );
+    const pageSkills = Array.isArray(body?.skills) ? body.skills : [];
+
+    ownSkills.push(...pageSkills.filter(skill => String(skill.authorId) === targetAuthorId));
+
+    offset += pageSkills.length;
+    if (pageSkills.length === 0 || offset >= (body?.total ?? 0)) break;
+  }
+
+  return ownSkills;
+};
+
+/**
+ * Тело PATCH /skills/:id. Категорию при редактировании бэкенд не принимает,
+ * поэтому в запросе только название, описание и изображения.
+ */
+export type TUpdateSkillData = {
+  name?: string;
+  description?: string;
+  skillImages?: string[];
+};
+
+export const updateSkillApi = async (
+  id: string | number,
+  data: TUpdateSkillData,
+): Promise<TSkillDetails> => {
+  const body = await requestWithAuth<TSkillDetailsResponse>(
+    `${API_BASE_URL}/skills/${encodeURIComponent(String(id))}`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json;charset=utf-8',
+      },
+      body: JSON.stringify(data),
+    },
+  );
+  const skill = body?.skills?.[0];
+
+  if (!skill) {
+    throw new Error('Не удалось обновить навык');
   }
 
   return skill;
