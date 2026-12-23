@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -14,6 +15,7 @@ import { PaginationQueryDto, SortOrder } from './dto/pagination-query.dto';
 import { SkillResponseDto } from './dto/skill-response.dto';
 import { UpdateSkillDto } from './dto/update-skill.dto';
 import { FilesService } from '../files/files.service';
+import { Category } from '../categories/entities/category.entity';
 
 @Injectable()
 export class SkillsService {
@@ -24,6 +26,8 @@ export class SkillsService {
     private readonly skillsRepository: Repository<Skill>,
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    @InjectRepository(Category)
+    private readonly categoriesRepository: Repository<Category>,
     private readonly filesService: FilesService,
   ) {}
 
@@ -72,6 +76,13 @@ export class SkillsService {
     { name, description, skillImages, categoryId }: CreateSkillDto,
     ownerId: number,
   ): Promise<SkillResponseDto> {
+    const categoryExists = await this.categoriesRepository.exists({
+      where: { id: categoryId },
+    });
+    if (!categoryExists) {
+      throw new BadRequestException(`Категория с id ${categoryId} не найдена`);
+    }
+
     const skill = this.skillsRepository.create({
       title: name,
       description,

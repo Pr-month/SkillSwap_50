@@ -5,6 +5,9 @@
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
   },
+  "transformIgnorePatterns": [
+    "node_modules/(?!@nestjs/(config|passport|jwt))"
+  ],
   "moduleNameMapper": {
     "^src/(.*)$": "<rootDir>/../src/$1",
     "^@/(.*)$": "<rootDir>/../src/$1"

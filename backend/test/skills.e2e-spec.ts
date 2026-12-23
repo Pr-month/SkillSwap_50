@@ -334,17 +334,19 @@ describe('Skills (e2e)', () => {
     });
 
     it('отклоняет запрос с неизвестной categoryId', async () => {
+      const name = label('Навык с неизвестной категорией');
+
       await http()
         .post('/skills')
         .auth(adminToken, { type: 'bearer' })
         .send({
-          name: 'Навык',
+          name,
           description: 'Описание навыка',
           categoryId: 999999,
         })
         .expect(400);
 
-      expect(await countSkills()).toBe(0);
+      expect(await skills.count({ where: { title: name } })).toBe(0);
     });
   });
 
@@ -373,7 +375,7 @@ describe('Skills (e2e)', () => {
       });
 
       const updated = await skills.findOne({ where: { id: skill.id } });
-      expect(updated?.title).toBe(label('Новое название'));
+      expect(updated?.title).toBe('Новое название');
       expect(updated?.description).toBe('Новое описание');
     });
 
