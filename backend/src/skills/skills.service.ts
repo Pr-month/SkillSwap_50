@@ -120,7 +120,7 @@ export class SkillsService {
       description: skill.description,
       skillImages: skill.images,
       authorId: skill.owner.id,
-      likedByUserIds: skill.favoritedByUsers.map(({ id }) => String(id)),
+      likedByUserIds: skill.favoritedByUsers.map(({ id }) => id),
     };
   }
 
