@@ -4,8 +4,13 @@ import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProfileRequests } from './ProfileRequests';
-import { acceptRequestApi, getIncomingRequestsApi, rejectRequestApi } from '@/api/skillSwapApi';
-import type { IncomingRequest } from '@/api/skillSwapApi';
+import {
+  acceptRequestApi,
+  getIncomingRequestsApi,
+  getOutgoingRequestsApi,
+  rejectRequestApi,
+} from '@/api/skillSwapApi';
+import type { IncomingRequest, OutgoingRequest } from '@/api/skillSwapApi';
 import { exchangeReducer } from '@/services/slices/exchangeSlice';
 
 vi.mock('@/api/skillSwapApi', async importOriginal => {
@@ -14,6 +19,7 @@ vi.mock('@/api/skillSwapApi', async importOriginal => {
     ...actual,
     acceptRequestApi: vi.fn(),
     getIncomingRequestsApi: vi.fn(),
+    getOutgoingRequestsApi: vi.fn(),
     rejectRequestApi: vi.fn(),
   };
 });
@@ -22,6 +28,14 @@ const incomingRequest: IncomingRequest = {
   id: 15,
   status: 'pending',
   sender: { id: 7, name: 'Иван' },
+  offeredSkill: { title: 'Гитара' },
+  requestedSkill: { title: 'Программирование' },
+};
+
+const outgoingRequest: OutgoingRequest = {
+  id: 16,
+  status: 'pending',
+  receiver: { id: 8, name: 'Мария' },
   offeredSkill: { title: 'Гитара' },
   requestedSkill: { title: 'Программирование' },
 };
@@ -42,11 +56,12 @@ const renderProfileRequests = () => {
   );
 };
 
-describe('ProfileRequests: входящие заявки', () => {
+describe('ProfileRequests: заявки на обмен', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
     vi.mocked(getIncomingRequestsApi).mockResolvedValue([]);
+    vi.mocked(getOutgoingRequestsApi).mockResolvedValue([]);
     vi.mocked(acceptRequestApi).mockResolvedValue(undefined);
     vi.mocked(rejectRequestApi).mockResolvedValue(undefined);
   });
@@ -68,14 +83,48 @@ describe('ProfileRequests: входящие заявки', () => {
     expect(getIncomingRequestsApi).toHaveBeenCalledTimes(1);
   });
 
-  it('показывает пустое состояние, если входящих заявок нет', async () => {
+  it('показывает пустое состояние и не выводит тестовые заявки', async () => {
     renderProfileRequests();
 
     expect(
       await screen.findByText('К сожалению, на данный момент, заявок на обмен нет'),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.queryByText('Алексей')).not.toBeInTheDocument();
+    expect(screen.queryByText('Мария')).not.toBeInTheDocument();
     expect(screen.queryByText('Иван')).not.toBeInTheDocument();
-    expect(screen.queryByText('Предлагает')).not.toBeInTheDocument();
+  });
+
+  it('выводит получателя, предлагаемый навык и навык, которому хочет научиться', async () => {
+    vi.mocked(getOutgoingRequestsApi).mockResolvedValue([outgoingRequest]);
+
+    renderProfileRequests();
+
+    expect(await screen.findByRole('heading', { name: 'Мария' })).toBeInTheDocument();
+    expect(screen.getByText('Вы предлагаете')).toBeInTheDocument();
+    expect(screen.getByText('Гитара')).toBeInTheDocument();
+    expect(screen.getByText('Хотите научиться')).toBeInTheDocument();
+    expect(screen.getByText('Программирование')).toBeInTheDocument();
+    expect(
+      screen.queryByText('К сожалению, на данный момент, заявок на обмен нет'),
+    ).not.toBeInTheDocument();
+    expect(getIncomingRequestsApi).toHaveBeenCalledTimes(1);
+    expect(getOutgoingRequestsApi).toHaveBeenCalledTimes(1);
+  });
+
+  it('показывает входящие заявки, если исходящие загрузить не удалось', async () => {
+    vi.mocked(getIncomingRequestsApi).mockResolvedValue([incomingRequest]);
+    vi.mocked(getOutgoingRequestsApi).mockRejectedValue({
+      statusCode: 500,
+      message: 'Сервер недоступен',
+    });
+
+    renderProfileRequests();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Сервер недоступен');
+    expect(screen.getByRole('heading', { name: 'Иван' })).toBeInTheDocument();
+    expect(screen.getByText('Гитара')).toBeInTheDocument();
+    expect(screen.getByText('Программирование')).toBeInTheDocument();
   });
 
   it('показывает ошибку загрузки входящих заявок', async () => {

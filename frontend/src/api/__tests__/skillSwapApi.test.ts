@@ -3,6 +3,7 @@ import {
   getCitiesApi,
   getCurrentUserApi,
   getIncomingRequestsApi,
+  getOutgoingRequestsApi,
   getSimilarUsersApi,
   getSkillByIdApi,
   getSkillsApi,
@@ -609,6 +610,28 @@ describe('skillSwapApi', () => {
 
     const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(`${API_BASE_URL}/requests/incoming`);
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer request-token',
+    });
+  });
+
+  test('получает исходящие заявки через GET /requests/outgoing с Bearer-токеном', async () => {
+    document.cookie = 'accessToken=request-token; path=/';
+    const outgoing = [
+      {
+        id: 16,
+        status: 'pending',
+        receiver: { id: 8, name: 'Мария' },
+        offeredSkill: { title: 'Гитара' },
+        requestedSkill: { title: 'Программирование' },
+      },
+    ];
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(outgoing), { status: 200 }));
+
+    await expect(getOutgoingRequestsApi()).resolves.toEqual(outgoing);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/requests/outgoing`);
     expect(options.headers).toMatchObject({
       Authorization: 'Bearer request-token',
     });
