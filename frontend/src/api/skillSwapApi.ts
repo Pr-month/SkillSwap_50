@@ -318,6 +318,24 @@ export const updateSkillApi = async (
   return skill;
 };
 
+/** Ответ DELETE /skills/:id: бэкенд возвращает id удалённого навыка. */
+export type TDeleteSkillResponse = {
+  id: number;
+};
+
+export const deleteSkillApi = async (id: string | number): Promise<TDeleteSkillResponse> => {
+  const body = await requestWithAuth<TDeleteSkillResponse>(
+    `${API_BASE_URL}/skills/${encodeURIComponent(String(id))}`,
+    { method: 'DELETE' },
+  );
+
+  if (!body || typeof body.id !== 'number') {
+    throw new Error('Не удалось удалить навык');
+  }
+
+  return body;
+};
+
 /**
  * Убирает навык из избранного текущего пользователя.
  * Бэкенд возвращает обновлённый навык в том же конверте, что и GET /skills/:id.

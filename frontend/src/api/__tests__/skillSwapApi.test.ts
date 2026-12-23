@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  deleteSkillApi,
   getCitiesApi,
   getCurrentUserApi,
   getSimilarUsersApi,
@@ -332,6 +333,27 @@ describe('skillSwapApi', () => {
     await expect(updateSkillApi(42, { name: 'Новое название' })).rejects.toThrow(
       'Не удалось обновить навык',
     );
+  });
+
+  test('удаляет навык по DELETE /skills/:id и возвращает id', async () => {
+    document.cookie = 'accessToken=delete-skill-token; path=/';
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ id: 42 }), { status: 200 }));
+
+    await expect(deleteSkillApi(42)).resolves.toEqual({ id: 42 });
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/skills/42`);
+    expect(options.method).toBe('DELETE');
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer delete-skill-token',
+    });
+  });
+
+  test('отклоняет ответ DELETE /skills/:id без id', async () => {
+    document.cookie = 'accessToken=delete-skill-token; path=/';
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
+
+    await expect(deleteSkillApi(42)).rejects.toThrow('Не удалось удалить навык');
   });
 
   test('получает похожих пользователей по GET /skills/:id/similar', async () => {

@@ -3,7 +3,12 @@ import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProfileSkills } from '../ProfileSkills';
-import { getSkillsByAuthorApi, updateSkillApi, uploadImagesApi } from '@/api/skillSwapApi';
+import {
+  deleteSkillApi,
+  getSkillsByAuthorApi,
+  updateSkillApi,
+  uploadImagesApi,
+} from '@/api/skillSwapApi';
 import authSlice, { userSliceActions } from '@/services/slices/authSlice';
 import type { User } from '@/entities/user/model/types';
 
@@ -11,6 +16,7 @@ vi.mock('@/api/skillSwapApi', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/skillSwapApi')>();
   return {
     ...actual,
+    deleteSkillApi: vi.fn(),
     getSkillsByAuthorApi: vi.fn(),
     updateSkillApi: vi.fn(),
     uploadImagesApi: vi.fn(),
@@ -66,6 +72,7 @@ describe('ProfileSkills: редактирование навыка', () => {
     vi.mocked(getSkillsByAuthorApi).mockResolvedValue([skill]);
     vi.mocked(updateSkillApi).mockResolvedValue(updatedSkill);
     vi.mocked(uploadImagesApi).mockResolvedValue([]);
+    vi.mocked(deleteSkillApi).mockResolvedValue({ id: 42 });
   });
 
   it('отправляет только изменённые name и description и не принимает категорию', async () => {
@@ -153,5 +160,58 @@ describe('ProfileSkills: редактирование навыка', () => {
     renderProfileSkills();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Сервер недоступен');
+  });
+});
+
+describe('ProfileSkills: удаление навыка', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getSkillsByAuthorApi).mockResolvedValue([skill]);
+    vi.mocked(deleteSkillApi).mockResolvedValue({ id: 42 });
+  });
+
+  it('вызывает DELETE только после подтверждения и убирает навык из списка', async () => {
+    renderProfileSkills();
+
+    await screen.findByText('Старое название');
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить навык' }));
+
+    expect(deleteSkillApi).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Удалить навык?' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+
+    await waitFor(() => {
+      expect(deleteSkillApi).toHaveBeenCalledWith(42);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Старое название')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Навыки не указаны')).toBeInTheDocument();
+  });
+
+  it('не удаляет навык при отмене', async () => {
+    renderProfileSkills();
+
+    await screen.findByText('Старое название');
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить навык' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+
+    expect(deleteSkillApi).not.toHaveBeenCalled();
+    expect(screen.getByText('Старое название')).toBeInTheDocument();
+  });
+
+  it('оставляет навык и показывает ошибку, если DELETE завершился ошибкой', async () => {
+    vi.mocked(deleteSkillApi).mockRejectedValue({
+      message: 'Можно удалять только свои навыки',
+    });
+    renderProfileSkills();
+
+    await screen.findByText('Старое название');
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить навык' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+
+    expect(await screen.findByText('Можно удалять только свои навыки')).toBeInTheDocument();
+    expect(screen.getByText('Старое название')).toBeInTheDocument();
   });
 });
