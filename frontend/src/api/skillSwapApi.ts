@@ -467,6 +467,40 @@ export type IncomingRequest = {
 export const getIncomingRequestsApi = (): Promise<IncomingRequest[]> =>
   requestWithAuth<IncomingRequest[]>(`${API_BASE_URL}/requests/incoming`);
 
+export type TCreateRequestData = {
+  offeredSkillId: number;
+  requestedSkillId: number;
+};
+
+export type TCreateRequestResponse = {
+  id: number;
+  createdAt?: string;
+  status?: string;
+  isRead?: boolean;
+};
+
+/**
+ * Отправляет заявку на обмен. offeredSkillId — свой навык, который предлагаем,
+ * requestedSkillId — навык другого пользователя, на который открыта страница.
+ */
+export const createRequestApi = async (
+  data: TCreateRequestData,
+): Promise<TCreateRequestResponse> => {
+  const body = await requestWithAuth<TCreateRequestResponse>(`${API_BASE_URL}/requests`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8',
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!body || typeof body.id !== 'number') {
+    throw new Error('Не удалось отправить заявку на обмен');
+  }
+
+  return body;
+};
+
 const changeRequestStatus = (id: number, status: 'accepted' | 'rejected') =>
   requestWithAuth<void>(`${API_BASE_URL}/requests/${id}`, {
     method: 'PATCH',

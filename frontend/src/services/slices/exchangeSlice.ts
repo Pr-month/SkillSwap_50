@@ -90,13 +90,16 @@ const exchangeSlice = createSlice({
         state.requests.unshift(action.payload);
         localStorage.setItem(LS_EXCHANGE_KEY, JSON.stringify(state.requests));
       },
-      prepare(payload: Omit<ExchangeRequest, 'id' | 'isRead' | 'createdAt'>) {
+      prepare(
+        payload: Omit<ExchangeRequest, 'id' | 'isRead' | 'createdAt'> &
+          Partial<Pick<ExchangeRequest, 'id' | 'isRead' | 'createdAt'>>,
+      ) {
         return {
           payload: {
             ...payload,
-            id: `req_${Date.now()}`,
-            isRead: false,
-            createdAt: new Date().toISOString(),
+            id: payload.id ?? `req_${Date.now()}`,
+            isRead: payload.isRead ?? false,
+            createdAt: payload.createdAt ?? new Date().toISOString(),
           },
         };
       },

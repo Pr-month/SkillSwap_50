@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  createRequestApi,
   getCitiesApi,
   getCurrentUserApi,
   getSimilarUsersApi,
@@ -589,5 +590,32 @@ describe('skillSwapApi', () => {
     await expect(
       uploadImagesApi([new File(['image'], 'skill.png', { type: 'image/png' })]),
     ).rejects.toThrow('Сервер не вернул ссылку на загруженное изображение');
+  });
+
+  test('отправляет заявку на обмен через POST /requests с id обоих навыков', async () => {
+    document.cookie = 'accessToken=request-token; path=/';
+    const createdRequest = { id: 15, status: 'pending', isRead: false };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(createdRequest), { status: 201 }));
+    const data = { offeredSkillId: 21, requestedSkillId: 42 };
+
+    await expect(createRequestApi(data)).resolves.toEqual(createdRequest);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/requests`);
+    expect(options.method).toBe('POST');
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer request-token',
+      'Content-Type': 'application/json;charset=utf-8',
+    });
+    expect(JSON.parse(String(options.body))).toEqual(data);
+  });
+
+  test('отклоняет отправку заявки, если бэкенд не вернул id', async () => {
+    document.cookie = 'accessToken=request-token; path=/';
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({}), { status: 201 }));
+
+    await expect(createRequestApi({ offeredSkillId: 21, requestedSkillId: 42 })).rejects.toThrow(
+      'Не удалось отправить заявку на обмен',
+    );
   });
 });
