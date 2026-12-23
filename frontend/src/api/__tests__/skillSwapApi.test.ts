@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  deleteRequestApi,
   getCitiesApi,
   getCurrentUserApi,
   getIncomingRequestsApi,
@@ -632,6 +633,20 @@ describe('skillSwapApi', () => {
 
     const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(`${API_BASE_URL}/requests/outgoing`);
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer request-token',
+    });
+  });
+
+  test('отменяет заявку через DELETE /requests/:id с Bearer-токеном', async () => {
+    document.cookie = 'accessToken=request-token; path=/';
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ id: 16 }), { status: 200 }));
+
+    await expect(deleteRequestApi(16)).resolves.toEqual({ id: 16 });
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/requests/16`);
+    expect(options.method).toBe('DELETE');
     expect(options.headers).toMatchObject({
       Authorization: 'Bearer request-token',
     });

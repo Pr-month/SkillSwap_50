@@ -2,6 +2,7 @@ import { useDispatch } from '@/services/store/store';
 import { updateRequestStatus } from '@/services/slices/exchangeSlice';
 import {
   acceptRequestApi,
+  deleteRequestApi,
   getIncomingRequestsApi,
   getOutgoingRequestsApi,
   IncomingRequest,
@@ -84,6 +85,19 @@ export function ProfileRequests() {
       await loadIncoming();
     } catch (err) {
       setError(getErrorMessage(err, 'Не удалось отклонить заявку'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const cancelRequest = async (id: number) => {
+    try {
+      setBusyId(id);
+      setError('');
+      await deleteRequestApi(id);
+      setOutgoingRequests(current => current.filter(request => request.id !== id));
+    } catch (err) {
+      setError(getErrorMessage(err, 'Не удалось отменить заявку'));
     } finally {
       setBusyId(null);
     }
@@ -191,6 +205,17 @@ export function ProfileRequests() {
                     </dd>
                   </div>
                 </dl>
+                {request.status === 'pending' && (
+                  <div className={styles.actions}>
+                    <Button
+                      type="secondary"
+                      disabled={busyId !== null}
+                      onClick={() => cancelRequest(request.id)}
+                    >
+                      Отменить
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

@@ -496,6 +496,15 @@ const changeRequestStatus = (id: number, status: 'accepted' | 'rejected') =>
 export const acceptRequestApi = (id: number) => changeRequestStatus(id, 'accepted');
 export const rejectRequestApi = (id: number) => changeRequestStatus(id, 'rejected');
 
+/**
+ * Отменяет (удаляет) заявку на обмен по её id.
+ * Удалять заявку может только её отправитель.
+ */
+export const deleteRequestApi = (id: number): Promise<{ id: number }> =>
+  requestWithAuth<{ id: number }>(`${API_BASE_URL}/requests/${id}`, {
+    method: 'DELETE',
+  });
+
 export const getCategoriesApi = () => requestWithAuth<Category[]>(`${API_BASE_URL}/categories`);
 
 export type CityOption = TCity;
