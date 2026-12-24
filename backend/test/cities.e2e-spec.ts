@@ -4,8 +4,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Server } from 'http';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-import request = require('supertest');
+import { jest } from '@jest/globals';
+import request from 'supertest';
 
 import { CitiesController } from '../src/cities/cities.controller';
 import { CitiesService } from '../src/cities/cities.service';
@@ -16,13 +16,6 @@ import { Category } from '../src/categories/entities/category.entity';
 import { Request as RequestEntity } from '../src/request/entities/request.entity';
 
 jest.setTimeout(30000);
-
-// @nestjs/passport — ESM; не маппится в test/jest-e2e.json, мокаем здесь.
-// ts-jest хойстит jest.mock выше импортов, поэтому CitiesController грузится уже с моком.
-jest.mock('@nestjs/passport', () => ({
-  AuthGuard: () => class MockAuthGuard {},
-  PassportModule: { register: () => ({ module: class {} }) },
-}));
 
 interface CityResponse {
   id: number;

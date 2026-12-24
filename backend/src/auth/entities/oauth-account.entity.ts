@@ -5,6 +5,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Relation,
   Unique,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
@@ -25,7 +26,7 @@ export class OAuthAccount {
     name: 'userId',
     foreignKeyConstraintName: 'FK_oauth_accounts_user_id',
   })
-  user!: User;
+  user!: Relation<User>;
 
   @Column({ type: 'varchar', length: 50 })
   provider!: OAuthProvider;

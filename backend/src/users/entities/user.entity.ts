@@ -1,5 +1,11 @@
 import { Exclude } from 'class-transformer';
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  Relation,
+} from 'typeorm';
 import { UserGender, UserRole } from '../users.enums';
 import { City } from '../../cities/entities/city.entity';
 import { ManyToOne } from 'typeorm';
@@ -38,7 +44,7 @@ export class User {
     nullable: true,
     onDelete: 'SET NULL',
   })
-  city!: City | null;
+  city!: Relation<City> | null;
 
   @Column({ type: 'enum', enum: UserGender, nullable: true })
   gender!: UserGender | null;

@@ -5,6 +5,7 @@ import {
   ManyToMany,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Relation,
 } from 'typeorm';
 import { Category } from '../../categories/entities/category.entity';
 import { User } from '../../users/entities/user.entity';
@@ -24,7 +25,7 @@ export class Skill {
     nullable: false,
     onDelete: 'RESTRICT',
   })
-  category!: Category;
+  category!: Relation<Category>;
 
   @Column('simple-array', { default: '' })
   images!: string[];
@@ -33,7 +34,7 @@ export class Skill {
     nullable: false,
     onDelete: 'CASCADE',
   })
-  owner!: User;
+  owner!: Relation<User>;
 
   @ManyToMany(() => User)
   @JoinTable()
