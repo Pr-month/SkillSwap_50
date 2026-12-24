@@ -239,6 +239,34 @@ type TSkillDetailsResponse = {
   limit: number;
 };
 
+const SKILLS_PAGE_SIZE = 100;
+
+/**
+ * Возвращает навыки пользователя. Отдельного фильтра по автору у GET /skills
+ * нет, поэтому читаем страницы и отбираем нужные на клиенте.
+ */
+export const getSkillsByAuthorApi = async (authorId: string | number): Promise<TSkillDetails[]> => {
+  const targetAuthorId = String(authorId);
+  if (!targetAuthorId) return [];
+
+  const ownSkills: TSkillDetails[] = [];
+  let offset = 0;
+
+  while (true) {
+    const body = await requestWithAuth<TSkillDetailsResponse>(
+      `${API_BASE_URL}/skills?offset=${offset}&limit=${SKILLS_PAGE_SIZE}`,
+    );
+    const pageSkills = Array.isArray(body?.skills) ? body.skills : [];
+
+    ownSkills.push(...pageSkills.filter(skill => String(skill.authorId) === targetAuthorId));
+
+    offset += pageSkills.length;
+    if (pageSkills.length === 0 || offset >= (body?.total ?? 0)) break;
+  }
+
+  return ownSkills;
+};
+
 /**
  * Получает навык по id. Бэкенд отдаёт его в том же конверте,
  * что и список, поэтому берём единственный элемент из skills.

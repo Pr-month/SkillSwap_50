@@ -8,6 +8,7 @@ import {
   getSimilarUsersApi,
   getSkillByIdApi,
   getSkillsApi,
+  getSkillsByAuthorApi,
   getUserByIdApi,
   getUsersApi,
   loginUserApi,
@@ -169,6 +170,53 @@ describe('skillSwapApi', () => {
 
     const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(options.headers).not.toHaveProperty('Authorization');
+  });
+
+  test('читает навыки автора со всех страниц GET /skills', async () => {
+    document.cookie = 'accessToken=my-skills-token; path=/';
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      id: index + 1,
+      name: `Навык ${index + 1}`,
+      description: 'Описание навыка',
+      skillImages: null,
+      authorId: index === 0 ? 7 : 8,
+      likedByUserIds: [],
+    }));
+    const secondPage = {
+      id: 101,
+      name: 'Последний навык',
+      description: 'Описание навыка',
+      skillImages: null,
+      authorId: 7,
+      likedByUserIds: [],
+    };
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ skills: firstPage, total: 101, offset: 0, limit: 100 }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ skills: [secondPage], total: 101, offset: 100, limit: 100 }),
+          { status: 200 },
+        ),
+      );
+
+    await expect(getSkillsByAuthorApi(7)).resolves.toEqual([firstPage[0], secondPage]);
+
+    const [firstUrl, firstOptions] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [secondUrl] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(firstUrl).toBe(`${API_BASE_URL}/skills?offset=0&limit=100`);
+    expect(secondUrl).toBe(`${API_BASE_URL}/skills?offset=100&limit=100`);
+    expect(firstOptions.headers).toMatchObject({
+      Authorization: 'Bearer my-skills-token',
+    });
+  });
+
+  test('не запрашивает навыки без id автора', async () => {
+    await expect(getSkillsByAuthorApi('')).resolves.toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   test('получает навык по id из конверта skills', async () => {
