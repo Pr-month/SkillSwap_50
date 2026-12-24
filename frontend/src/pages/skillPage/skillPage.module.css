@@ -13,7 +13,8 @@
   gap: 24px;
 }
 
-.error {
+.error,
+.loading {
   max-width: 1368px;
   margin: 0 auto;
   padding: 32px 0;

@@ -2,12 +2,14 @@ import { Modal } from '@/features/modal/modal';
 import { Button } from '@/shared/ui/button/button';
 import { RadioUI } from '@/shared/ui/radio/radio';
 import { useExchange } from '@/shared/hooks/useExchange';
+import { getErrorStatus } from '@/shared/utils/errorMessage';
 import { useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import SkillCard from '@/widgets/skillCard/skillCard';
 import SameOffers from '@/widgets/sameOffers/sameOffers';
 import UserInfo from '@/widgets/userInfo/userInfo';
+import ErrorPage from '@/pages/ErrorPage/ErrorPage';
 import styles from './skillPage.module.css';
 import { LoginRequiredModal } from '@/features/loginRequiredModal/loginRequiredModal';
 import { AlreadyProposedModal } from '@/features/alreadyProposedModal/alreadyProposedModal';
@@ -34,6 +36,7 @@ const SkillPage: React.FC = () => {
   const [author, setAuthor] = useState<TPublicUser | null>(null);
   const [similarUsers, setSimilarUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isNotFound, setIsNotFound] = useState(false);
   const [error, setError] = useState('');
   const [favoriteError, setFavoriteError] = useState('');
 
@@ -41,6 +44,7 @@ const SkillPage: React.FC = () => {
     if (!id) {
       setSkill(null);
       setAuthor(null);
+      setIsNotFound(false);
       setIsLoading(false);
       return;
     }
@@ -49,6 +53,7 @@ const SkillPage: React.FC = () => {
     let cancelled = false;
 
     setIsLoading(true);
+    setIsNotFound(false);
     setError('');
     setFavoriteError('');
     setSkill(null);
@@ -56,7 +61,18 @@ const SkillPage: React.FC = () => {
 
     const loadSkillAndAuthor = async () => {
       try {
-        const loadedSkill = await getSkillByIdApi(id);
+        let loadedSkill: TSkillDetails;
+        try {
+          loadedSkill = await getSkillByIdApi(id);
+        } catch (skillError) {
+          if (cancelled) return;
+          if (getErrorStatus(skillError) === 404) {
+            setIsNotFound(true);
+            return;
+          }
+          throw skillError;
+        }
+
         if (cancelled) return;
         setSkill(loadedSkill);
 
@@ -239,7 +255,10 @@ const SkillPage: React.FC = () => {
     return <div className={styles.error}>Неверный ID</div>;
   }
   if (isLoading) {
-    return <div className={styles.error}>Загрузка навыка...</div>;
+    return <div className={styles.loading}>Загрузка навыка...</div>;
+  }
+  if (isNotFound) {
+    return <ErrorPage type="404" />;
   }
   if (!skill || !authorUser) {
     return <div className={styles.error}>{error || 'Навык не найден'}</div>;

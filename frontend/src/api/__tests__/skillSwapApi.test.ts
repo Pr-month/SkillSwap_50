@@ -203,6 +203,19 @@ describe('skillSwapApi', () => {
     await expect(getSkillByIdApi(42)).rejects.toThrow('Навык не найден');
   });
 
+  test('отклоняет ответ GET /skills/:id со статусом 404', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ statusCode: 404, message: 'Навык не найден' }), {
+        status: 404,
+      }),
+    );
+
+    await expect(getSkillByIdApi(42)).rejects.toEqual({
+      statusCode: 404,
+      message: 'Навык не найден',
+    });
+  });
+
   test('убирает навык из избранного по DELETE /skills/:id/favorite', async () => {
     document.cookie = 'accessToken=favorite-token; path=/';
     const skill = {
