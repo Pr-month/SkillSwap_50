@@ -1,7 +1,14 @@
 import 'reflect-metadata';
 import 'dotenv/config';
+import { resolve } from 'node:path';
 import { DataSource } from 'typeorm';
 import { getDatabaseOptions } from '../config/db.config';
+
+// В E2E Jest исходники выполняются как ESM, где __dirname недоступен.
+const databaseDirectory =
+  typeof __dirname === 'undefined'
+    ? resolve(process.cwd(), 'src/database')
+    : __dirname;
 
 /**
  * DataSource для TypeORM CLI (генерация, запуск и откат миграций).
@@ -10,5 +17,5 @@ import { getDatabaseOptions } from '../config/db.config';
 export const AppDataSource = new DataSource({
   ...getDatabaseOptions(),
   synchronize: false,
-  migrations: [__dirname + '/migrations/*{.ts,.js}'],
+  migrations: [databaseDirectory + '/migrations/*{.ts,.js}'],
 });

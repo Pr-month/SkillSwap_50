@@ -31,7 +31,7 @@
     "seed:skills": "ts-node -r ts-node/register src/database/seeds/skills.seed.ts",
     "seed:all": "ts-node -r ts-node/register src/database/seeds/master.seeding.ts",
     "seed:users": "ts-node -r tsconfig-paths/register src/database/seeds/users.seed.ts",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

@@ -4,6 +4,7 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
+  Relation,
 } from 'typeorm';
 import { Skill } from '../../skills/entities/skill.entity';
 
@@ -22,7 +23,7 @@ export class Category {
     nullable: true,
     onDelete: 'RESTRICT',
   })
-  parent!: Category | null;
+  parent!: Relation<Category> | null;
 
   @OneToMany(() => Skill, (skill) => skill.category)
   skills!: Skill[];

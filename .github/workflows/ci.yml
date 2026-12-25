@@ -89,4 +89,4 @@ jobs:
               .env.test.local.example > .env.test.local
 
       - name: Run e2e tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --runInBand

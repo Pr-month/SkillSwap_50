@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 
-/** Загружает отдельное E2E-окружение до импорта приложения, без отката к рабочей БД. */
-const envPath = resolve(__dirname, '../.env.test.local');
+/**
+ * Загружает отдельное E2E-окружение до импорта приложения, без отката к рабочей БД.
+ * Команда запускается из backend/, поэтому путь не зависит от режима загрузки Jest.
+ */
+const envPath = resolve(process.cwd(), '.env.test.local');
 let settings: NodeJS.Dict<string>;
 try {
   settings = parseEnv(readFileSync(envPath, 'utf8'));

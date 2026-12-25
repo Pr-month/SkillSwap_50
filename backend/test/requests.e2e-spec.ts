@@ -10,8 +10,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Server } from 'http';
 import { Request as ExpressRequest } from 'express';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-import request = require('supertest');
+import { jest } from '@jest/globals';
+import request from 'supertest';
 
 import { RequestController } from '../src/request/request.controller';
 import { RequestService } from '../src/request/request.service';
@@ -27,15 +27,6 @@ import { MailService } from '../src/mail/mail.service';
 import { AccessTokenGuard } from '../src/auth/access-token.guard';
 
 jest.setTimeout(30000);
-
-jest.mock('@nestjs/passport', () => ({
-  AuthGuard: () => class MockAuthGuard {},
-  PassportModule: { register: () => ({ module: class {} }) },
-}));
-
-jest.mock('../src/notifications/notifications.gateway', () => ({
-  NotificationsGateway: class NotificationsGateway {},
-}));
 
 interface RequestResponse {
   id: number;

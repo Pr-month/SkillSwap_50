@@ -4,6 +4,7 @@ import {
   Entity,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Relation,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Skill } from '../../skills/entities/skill.entity';
@@ -21,13 +22,13 @@ export class Request {
     nullable: false,
     onDelete: 'CASCADE',
   })
-  sender!: User;
+  sender!: Relation<User>;
 
   @ManyToOne(() => User, (user) => user.sentRequests, {
     nullable: false,
     onDelete: 'CASCADE',
   })
-  receiver!: User;
+  receiver!: Relation<User>;
 
   @Column({
     type: 'enum',
@@ -37,10 +38,10 @@ export class Request {
   status!: RequestStatus;
 
   @ManyToOne(() => Skill, { nullable: false, onDelete: 'CASCADE' })
-  offeredSkill!: Skill;
+  offeredSkill!: Relation<Skill>;
 
   @ManyToOne(() => Skill, { nullable: false, onDelete: 'CASCADE' })
-  requestedSkill!: Skill;
+  requestedSkill!: Relation<Skill>;
 
   @Column({ type: 'boolean', default: false })
   isRead!: boolean;
