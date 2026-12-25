@@ -4,6 +4,7 @@ import {
   deleteSkillApi,
   getCitiesApi,
   getCurrentUserApi,
+  getIncomingRequestsApi,
   getSimilarUsersApi,
   getSkillByIdApi,
   getSkillsByAuthorApi,
@@ -709,7 +710,28 @@ describe('skillSwapApi', () => {
       uploadImagesApi([new File(['image'], 'skill.png', { type: 'image/png' })]),
     ).rejects.toThrow('Сервер не вернул ссылку на загруженное изображение');
   });
+  
+  test('получает входящие заявки через GET /requests/incoming с Bearer-токеном', async () => {
+    document.cookie = 'accessToken=request-token; path=/';
+    const incoming = [
+      {
+        id: 15,
+        status: 'pending',
+        sender: { id: 7, name: 'Иван' },
+        offeredSkill: { title: 'Гитара' },
+        requestedSkill: { title: 'Программирование' },
+      },
+    ];
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(incoming), { status: 200 }));
 
+    await expect(getIncomingRequestsApi()).resolves.toEqual(incoming);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/requests/incoming`);
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer request-token',
+    });
+  });
   test('отправляет заявку на обмен через POST /requests с id обоих навыков', async () => {
     document.cookie = 'accessToken=request-token; path=/';
     const createdRequest = { id: 15, status: 'pending', isRead: false };
