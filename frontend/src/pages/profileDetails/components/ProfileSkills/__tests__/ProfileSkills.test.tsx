@@ -38,9 +38,9 @@ const currentUser = {
 
 const skill = {
   id: 42,
-  name: 'Старое название',
-  description: 'Старое описание навыка',
-  skillImages: ['/uploads/old.png'],
+  name: 'Игра на гитаре',
+  description: 'Учу играть с нуля',
+  skillImages: ['/uploads/guitar.png'],
   authorId: 7,
   likedByUserIds: [],
 };
@@ -51,13 +51,14 @@ const updatedSkill = {
   description: 'Новое описание навыка',
 };
 
-const renderProfileSkills = () => {
+const renderProfileSkills = (withUser = true) => {
   const store = configureStore({
-    reducer: {
-      authUser: authSlice.reducer,
-    },
+    reducer: { authUser: authSlice.reducer },
   });
-  store.dispatch(userSliceActions.setUserData(currentUser));
+
+  if (withUser) {
+    store.dispatch(userSliceActions.setUserData(currentUser));
+  }
 
   return render(
     <Provider store={store}>
@@ -66,91 +67,36 @@ const renderProfileSkills = () => {
   );
 };
 
-describe('ProfileSkills: редактирование навыка', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(getSkillsByAuthorApi).mockResolvedValue([skill]);
-    vi.mocked(updateSkillApi).mockResolvedValue(updatedSkill);
-    vi.mocked(uploadImagesApi).mockResolvedValue([]);
-    vi.mocked(deleteSkillApi).mockResolvedValue({ id: 42 });
-  });
+const clickButton = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
 
-  it('отправляет только изменённые name и description и не принимает категорию', async () => {
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(getSkillsByAuthorApi).mockResolvedValue([skill]);
+  vi.mocked(updateSkillApi).mockResolvedValue(updatedSkill);
+  vi.mocked(uploadImagesApi).mockResolvedValue([]);
+  vi.mocked(deleteSkillApi).mockResolvedValue({ id: skill.id });
+});
+
+describe('ProfileSkills: свои навыки', () => {
+  it('загружает навыки текущего пользователя и выводит их', async () => {
     renderProfileSkills();
 
-    await screen.findByText('Старое название');
-    expect(getSkillsByAuthorApi).toHaveBeenCalledWith('7');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Изменить навык' }));
-
-    expect(screen.queryByText('Категория:')).not.toBeInTheDocument();
-    expect(screen.queryByText('Подкатегория:')).not.toBeInTheDocument();
-
-    fireEvent.change(screen.getByPlaceholderText('Название навыка'), {
-      target: { value: 'Новое название' },
-    });
-    fireEvent.change(screen.getByPlaceholderText('Описание навыка'), {
-      target: { value: 'Новое описание навыка' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
-
-    await waitFor(() => {
-      expect(updateSkillApi).toHaveBeenCalledWith(42, {
-        name: 'Новое название',
-        description: 'Новое описание навыка',
-      });
-    });
-    expect(vi.mocked(updateSkillApi).mock.calls[0][1]).not.toHaveProperty('categoryId');
-    expect(await screen.findByText('Новое название')).toBeInTheDocument();
+    expect(await screen.findByText(skill.name)).toBeInTheDocument();
+    expect(screen.getByText(skill.description)).toBeInTheDocument();
+    const image = screen.getByAltText(`${skill.name}: изображение 1`);
+    expect(image.getAttribute('src')).toMatch(/\/uploads\/guitar\.png$/);
+    expect(getSkillsByAuthorApi).toHaveBeenCalledWith(currentUser._id);
   });
 
-  it('заменяет изображения: удаляет старое и загружает новое', async () => {
-    const { container } = renderProfileSkills();
-
-    await screen.findByText('Старое название');
-    fireEvent.click(screen.getByRole('button', { name: 'Изменить навык' }));
-
-    expect(screen.getByAltText('Изображение навыка 1')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить изображение 1' }));
-
-    const file = new File(['image'], 'new.png', { type: 'image/png' });
-    const fileInput = container.querySelector('input[type="file"]');
-    expect(fileInput).not.toBeNull();
-    fireEvent.change(fileInput!, { target: { files: [file] } });
-
-    vi.mocked(uploadImagesApi).mockResolvedValue(['/uploads/new.png']);
-    vi.mocked(updateSkillApi).mockResolvedValue({
-      ...skill,
-      skillImages: ['/uploads/new.png'],
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
-
-    await waitFor(() => {
-      expect(uploadImagesApi).toHaveBeenCalledWith([file]);
-    });
-    await waitFor(() => {
-      expect(updateSkillApi).toHaveBeenCalledWith(42, {
-        skillImages: ['/uploads/new.png'],
-      });
-    });
-  });
-
-  it('показывает ошибку бэкенда и оставляет форму открытой', async () => {
-    vi.mocked(updateSkillApi).mockRejectedValue({
-      statusCode: 403,
-      message: 'Можно обновлять только свои навыки',
-    });
+  it('показывает пустое состояние, если навыков нет', async () => {
+    vi.mocked(getSkillsByAuthorApi).mockResolvedValue([]);
     renderProfileSkills();
 
-    await screen.findByText('Старое название');
-    fireEvent.click(screen.getByRole('button', { name: 'Изменить навык' }));
-    fireEvent.change(screen.getByPlaceholderText('Название навыка'), {
-      target: { value: 'Новое название' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
-
-    expect(await screen.findByText('Можно обновлять только свои навыки')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Название навыка')).toBeInTheDocument();
+    expect(await screen.findByText('Навыки не указаны')).toBeInTheDocument();
+    expect(getSkillsByAuthorApi).toHaveBeenCalledWith(currentUser._id);
+    expect(screen.queryByText(skill.name)).not.toBeInTheDocument();
   });
 
   it('показывает ошибку загрузки списка навыков', async () => {
@@ -161,44 +107,105 @@ describe('ProfileSkills: редактирование навыка', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Сервер недоступен');
   });
+
+  it('не запрашивает навыки, пока пользователь не загружен', async () => {
+    renderProfileSkills(false);
+
+    expect(await screen.findByText('Навыки не указаны')).toBeInTheDocument();
+    expect(getSkillsByAuthorApi).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProfileSkills: редактирование навыка', () => {
+  it('отправляет только изменённые name и description без категории', async () => {
+    renderProfileSkills();
+    await screen.findByText(skill.name);
+    clickButton('Изменить навык');
+
+    expect(screen.queryByText('Категория:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Подкатегория:')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('Название навыка'), {
+      target: { value: updatedSkill.name },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Описание навыка'), {
+      target: { value: updatedSkill.description },
+    });
+    clickButton('Сохранить');
+
+    expect(await screen.findByText(updatedSkill.name)).toBeInTheDocument();
+    expect(updateSkillApi).toHaveBeenCalledWith(skill.id, {
+      name: updatedSkill.name,
+      description: updatedSkill.description,
+    });
+    expect(vi.mocked(updateSkillApi).mock.calls[0][1]).not.toHaveProperty('categoryId');
+  });
+
+  it('удаляет старое изображение и загружает новое', async () => {
+    const { container } = renderProfileSkills();
+    await screen.findByText(skill.name);
+    clickButton('Изменить навык');
+
+    expect(screen.getByAltText('Изображение навыка 1')).toBeInTheDocument();
+    clickButton('Удалить изображение 1');
+
+    const file = new File(['image'], 'new.png', { type: 'image/png' });
+    const fileInput = container.querySelector('input[type="file"]');
+    if (!fileInput) throw new Error('Не найдено поле загрузки изображения');
+
+    const skillImages = ['/uploads/new.png'];
+    vi.mocked(uploadImagesApi).mockResolvedValue(skillImages);
+    vi.mocked(updateSkillApi).mockResolvedValue({ ...skill, skillImages });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    clickButton('Сохранить');
+
+    await waitFor(() => {
+      expect(uploadImagesApi).toHaveBeenCalledWith([file]);
+      expect(updateSkillApi).toHaveBeenCalledWith(skill.id, { skillImages });
+    });
+  });
+
+  it('показывает ошибку бэкенда и оставляет форму открытой', async () => {
+    vi.mocked(updateSkillApi).mockRejectedValue({
+      statusCode: 403,
+      message: 'Можно обновлять только свои навыки',
+    });
+    renderProfileSkills();
+    await screen.findByText(skill.name);
+    clickButton('Изменить навык');
+    fireEvent.change(screen.getByPlaceholderText('Название навыка'), {
+      target: { value: updatedSkill.name },
+    });
+    clickButton('Сохранить');
+
+    expect(await screen.findByText('Можно обновлять только свои навыки')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Название навыка')).toBeInTheDocument();
+  });
 });
 
 describe('ProfileSkills: удаление навыка', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(getSkillsByAuthorApi).mockResolvedValue([skill]);
-    vi.mocked(deleteSkillApi).mockResolvedValue({ id: 42 });
-  });
-
   it('вызывает DELETE только после подтверждения и убирает навык из списка', async () => {
     renderProfileSkills();
-
-    await screen.findByText('Старое название');
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить навык' }));
+    await screen.findByText(skill.name);
+    clickButton('Удалить навык');
 
     expect(deleteSkillApi).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Удалить навык?' })).toBeInTheDocument();
+    clickButton('Удалить');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
-
-    await waitFor(() => {
-      expect(deleteSkillApi).toHaveBeenCalledWith(42);
-    });
-    await waitFor(() => {
-      expect(screen.queryByText('Старое название')).not.toBeInTheDocument();
-    });
-    expect(screen.getByText('Навыки не указаны')).toBeInTheDocument();
+    expect(await screen.findByText('Навыки не указаны')).toBeInTheDocument();
+    expect(deleteSkillApi).toHaveBeenCalledWith(skill.id);
+    expect(screen.queryByText(skill.name)).not.toBeInTheDocument();
   });
 
   it('не удаляет навык при отмене', async () => {
     renderProfileSkills();
-
-    await screen.findByText('Старое название');
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить навык' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    await screen.findByText(skill.name);
+    clickButton('Удалить навык');
+    clickButton('Отмена');
 
     expect(deleteSkillApi).not.toHaveBeenCalled();
-    expect(screen.getByText('Старое название')).toBeInTheDocument();
+    expect(screen.getByText(skill.name)).toBeInTheDocument();
   });
 
   it('оставляет навык и показывает ошибку, если DELETE завершился ошибкой', async () => {
@@ -206,12 +213,11 @@ describe('ProfileSkills: удаление навыка', () => {
       message: 'Можно удалять только свои навыки',
     });
     renderProfileSkills();
-
-    await screen.findByText('Старое название');
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить навык' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+    await screen.findByText(skill.name);
+    clickButton('Удалить навык');
+    clickButton('Удалить');
 
     expect(await screen.findByText('Можно удалять только свои навыки')).toBeInTheDocument();
-    expect(screen.getByText('Старое название')).toBeInTheDocument();
+    expect(screen.getByText(skill.name)).toBeInTheDocument();
   });
 });
