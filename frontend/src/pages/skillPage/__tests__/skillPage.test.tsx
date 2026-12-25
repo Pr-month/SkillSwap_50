@@ -126,6 +126,43 @@ describe('SkillPage', () => {
     expect(await screen.findByText('Пользователь не найден')).toBeInTheDocument();
   });
 
+  it('открывает страницу 404, если GET /skills/:id вернул 404', async () => {
+    vi.mocked(getSkillByIdApi).mockRejectedValue({
+      statusCode: 404,
+      message: 'Навык не найден',
+    });
+
+    renderSkillPage();
+
+    expect(await screen.findByText('Страница не найдена')).toBeInTheDocument();
+    expect(screen.getByAltText(/404/i)).toBeInTheDocument();
+    expect(screen.queryByText('Навык не найден')).not.toBeInTheDocument();
+    expect(getUserByIdApi).not.toHaveBeenCalled();
+  });
+
+  it('не показывает ошибку, пока навык загружается', () => {
+    vi.mocked(getSkillByIdApi).mockImplementation(() => new Promise(() => {}));
+    vi.mocked(getSimilarUsersApi).mockImplementation(() => new Promise(() => {}));
+
+    renderSkillPage();
+
+    expect(screen.getByText('Загрузка навыка...')).toBeInTheDocument();
+    expect(screen.queryByText('Страница не найдена')).not.toBeInTheDocument();
+    expect(screen.queryByText('Навык не найден')).not.toBeInTheDocument();
+    expect(screen.queryByText('Не удалось загрузить навык')).not.toBeInTheDocument();
+  });
+
+  it('показывает ошибку, если 404 вернул профиль автора, а не навык', async () => {
+    vi.mocked(getUserByIdApi).mockRejectedValue(
+      Object.assign(new Error('Пользователь не найден'), { statusCode: 404 }),
+    );
+
+    renderSkillPage();
+
+    expect(await screen.findByText('Пользователь не найден')).toBeInTheDocument();
+    expect(screen.queryByText('Страница не найдена')).not.toBeInTheDocument();
+  });
+
   it('запрашивает похожих пользователей и показывает блок', async () => {
     vi.mocked(getSimilarUsersApi).mockResolvedValue([similarUser]);
 

@@ -38,6 +38,10 @@ describe('getErrorStatus', () => {
     expect(getErrorStatus({ statusCode: 409, message: 'Email занят' })).toBe(409);
   });
 
+  test('возвращает HTTP-статус из ошибки API', () => {
+    expect(getErrorStatus({ status: 404 })).toBe(404);
+  });
+
   test('возвращает undefined, если статуса нет', () => {
     expect(getErrorStatus(new Error('Ошибка сети'))).toBeUndefined();
     expect(getErrorStatus(null)).toBeUndefined();

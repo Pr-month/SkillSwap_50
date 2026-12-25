@@ -1,5 +1,6 @@
 export type TApiError = {
   statusCode?: number;
+  status?: number;
   message?: string | string[];
   error?: string;
   timestamp?: string;
@@ -12,8 +13,11 @@ export const getErrorStatus = (error: unknown): number | undefined => {
     return undefined;
   }
 
-  const { statusCode } = error as TApiError;
-  return typeof statusCode === 'number' ? statusCode : undefined;
+  const { statusCode, status } = error as TApiError;
+  if (typeof statusCode === 'number') {
+    return statusCode;
+  }
+  return typeof status === 'number' ? status : undefined;
 };
 
 const joinMessages = (messages: unknown[]): string =>
