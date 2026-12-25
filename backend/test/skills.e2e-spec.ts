@@ -353,12 +353,13 @@ describe('Skills (e2e)', () => {
   describe('PATCH /skills/:id', () => {
     it('обновляет навык владельцем', async () => {
       const skill = await createSkill('Старое название', admin);
+      const name = label('Новое название');
 
       const response = await http()
         .patch(`/skills/${skill.id}`)
         .auth(adminToken, { type: 'bearer' })
         .send({
-          name: 'Новое название',
+          name,
           description: 'Новое описание',
         })
         .expect(200);
@@ -368,14 +369,14 @@ describe('Skills (e2e)', () => {
         skills: [
           {
             id: skill.id,
-            name: 'Новое название',
+            name,
             description: 'Новое описание',
           },
         ],
       });
 
       const updated = await skills.findOne({ where: { id: skill.id } });
-      expect(updated?.title).toBe('Новое название');
+      expect(updated?.title).toBe(name);
       expect(updated?.description).toBe('Новое описание');
     });
 
