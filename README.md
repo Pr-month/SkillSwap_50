@@ -1,14 +1,177 @@
 # SkillSwap
 
+SkillSwap — учебный сервис для обмена навыками. Пользователи создают
+предложения, ищут навыки по категориям, добавляют их в избранное и отправляют
+заявки на обмен. Проект включает профили пользователей, JWT-авторизацию,
+вход через Яндекс, загрузку изображений и уведомления.
+
+## Стек и структура
+
+- `backend/` — API на NestJS и TypeScript, PostgreSQL и TypeORM, Swagger,
+  Socket.IO, очередь писем BullMQ и Nodemailer. Защитные HTTP-заголовки
+  устанавливает Helmet; лимит запросов — NestJS Throttler.
+- `frontend/` — клиент на React, TypeScript и Vite, Redux Toolkit,
+  React Router; компоненты представлены в Storybook.
+- `docker-compose.yml` — PostgreSQL 16, Redis 7, Mailpit и backend.
+- `.github/workflows/ci.yml` — проверки backend в GitHub Actions.
+
+В корне нет `package.json`: команды npm выполняются отдельно в `backend/`
+и `frontend/`. Корневой Compose не запускает frontend.
+
+## Требования
+
+- Git, Node.js 22.12+ и npm. Backend Dockerfile использует Node.js 22;
+  в CI проверяется Node.js 20.
+- PostgreSQL 16 для локального запуска либо Docker с плагином Compose v2.
+- Redis и SMTP необязательны для базового запуска: очередь и отправку почты
+  можно отключить. Для локальной проверки писем используется Mailpit.
+
 ## Локальный запуск
 
-Команды npm выполняйте в каталоге соответствующего приложения. Для тестов используйте Node.js 20, как в CI.
+### 1. Получить проект и подготовить окружение
 
-1. В `backend/` скопируйте `.env.example` в `.env` и настройте PostgreSQL и JWT. Для запуска только базы из корня выполните `docker compose --env-file backend/.env up -d db`. При локальном запуске API укажите в `backend/.env` хост localhost и порт опубликованной базы.
-2. В `backend/` выполните `npm ci`, затем `npm run start:dev`. API доступен на http://localhost:3000.
-3. В другом терминале из `frontend/` выполните `npm ci`, затем `npm run dev`. Откройте http://localhost:8080. Vite перенаправляет запросы с префиксами `/api` и `/uploads` на локальный API.
+```bash
+git clone https://github.com/Pr-month/SkillSwap_50.git
+cd SkillSwap_50
+# Для текущей учебной итерации:
+git switch week6
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
 
-Сборка и тесты запускаются отдельно в каждой папке командами `npm run build` и `npm test`.
+Настройте `backend/.env`:
+
+- `NODE_ENV=development`, `PORT=3000`;
+- `DB_HOST=localhost`, `DB_PORT=5432`, имя БД, пользователя и пароль;
+- `DB_SYNCHRONIZE=false` — в инструкции схема создаётся миграциями;
+- `DB_LOGGING=false`, если SQL-логирование не требуется;
+- `JWT_ACCESS_SECRET` и `JWT_REFRESH_SECRET` — собственные случайные значения;
+- `QUEUE_ENABLED=false` и `MAIL_ENABLED=false` для запуска без Redis/SMTP.
+
+В `frontend/.env` оставьте `VITE_SKILLSWAP_API_URL=/api`. Локальные `.env`
+не коммитьте. Полный набор параметров приведён в env-шаблонах приложений.
+
+### 2. Запустить PostgreSQL и подготовить схему
+
+Для запуска только БД выполните **из корня**:
+
+```bash
+docker compose --env-file backend/.env up -d db
+```
+
+Дождитесь готовности БД (`docker compose --env-file backend/.env ps db`).
+Compose создаст базу с именем и учётными данными из `backend/.env`.
+`DB_PORT_HOST` задаёт опубликованный порт PostgreSQL; при его изменении
+задайте такой же `DB_PORT` для API на хосте. Если PostgreSQL уже установлен,
+создайте в нём пустую БД и пользователя самостоятельно; контейнер не нужен.
+
+Далее **из `backend/`**:
+
+```bash
+cd backend
+npm ci
+npm run migration:run
+npm run start:dev
+```
+
+Миграции рассчитаны на пустую БД. Если существующая схема создавалась через
+`synchronize`, используйте отдельную пустую БД или согласуйте её переход на
+миграции; не запускайте начальную миграцию поверх уже созданных таблиц.
+
+API: <http://localhost:3000>. Swagger: <http://localhost:3000/api/docs>.
+Загруженные файлы доступны по `/uploads/`.
+
+### 3. Запустить frontend
+
+В другом терминале **из корня проекта**:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Откройте <http://localhost:8080>. Vite проксирует `/api` на
+`http://localhost:3000`, удаляя префикс `/api`; `/uploads` и WebSocket
+`/socket.io` также направляются на backend. Если меняете порт API, обновите
+целевой адрес в `frontend/vite.config.ts`.
+
+## Начальные данные
+
+Сиды запускаются из `backend/` после подготовки схемы БД. Для администратора
+заполните `ADMIN_EMAIL` и `ADMIN_PASSWORD` в `backend/.env`; для тестовых
+пользователей добавьте `SEED_USERS_PASSWORD`. Пароли должны содержать не менее
+8 символов и занимать не более 72 байт UTF-8.
+
+```bash
+npm run seed:categories
+npm run seed:cities
+npm run seed:admin
+npm run seed:users
+```
+
+Сиды добавляют недостающие записи, сохраняя существующие. Сид категорий
+создаёт 8 родительских и 40 дочерних категорий, сид пользователей — 10 профилей.
+
+Сид навыков пока не наполняет каталог: в текущей ветке
+`backend/src/database/seeds/data/skills.seed.data.ts` содержит пустой массив.
+`seed:all` также не является полным сидингом: `master.seeding.ts` не запускает
+сиды категорий, городов, администратора и пользователей. Для подготовки данных
+используйте отдельные команды выше; навыки можно создать через приложение/API.
+
+## Сборка и проверки
+
+Из `backend/`:
+
+```bash
+npm run build
+npm run start:prod
+# Отдельные команды проверок:
+npm run lint
+npm test
+```
+
+`start:prod` запускает `dist/main` после сборки и требует доступной БД и
+настроенного окружения. Режим `NODE_ENV=production` задавайте явно; в нём
+`DB_SYNCHRONIZE` всегда отключён. `npm run lint` исправляет файлы через `--fix`.
+
+Из `frontend/`:
+
+```bash
+npm run build
+npm run lint
+npm test
+npm run storybook
+```
+
+Frontend-тесты запускаются Vitest с покрытием; Storybook доступен на порту
+6006. `npm run preview` служит для просмотра готовой Vite-сборки и не
+использует dev-прокси: для API понадобится отдельная настройка маршрутизации.
+
+### Backend E2E: только отдельная тестовая БД
+
+Создайте **отдельную пустую БД**, отличную от рабочей, и затем из `backend/`:
+
+```bash
+cp .env.test.local.example .env.test.local
+# Заполните тестовые параметры подключения, JWT и пароли сидов.
+npm run test:e2e -- --runInBand
+```
+
+Допустимое имя `DB_NAME` — `test` либо имя с суффиксом `_test`.
+Загрузчик принудительно устанавливает `NODE_ENV=test`; параметры тестового
+файла перекрывают одноимённые переменные процесса. Перед прогоном `globalSetup`
+**очищает все таблицы приложения в тестовой БД**, сбрасывает ID и запускает
+сиды категорий, городов, администратора и пользователей. В шаблоне включено
+`DB_SYNCHRONIZE=true`, чтобы подготовить схему тестовой БД.
+
+Для `ADMIN_EMAIL` используйте отдельный адрес, не совпадающий с email тестовых
+пользователей. Задайте `ADMIN_PASSWORD` и `SEED_USERS_PASSWORD` длиной
+не менее 8 символов и не более 72 байт UTF-8, `MAIL_ENABLED=false`, `QUEUE_ENABLED=false`.
+В текущей ветке преобразование ESM-зависимостей Jest ещё исправляется отдельно
+([PR #332](https://github.com/Pr-month/SkillSwap_50/pull/332)); при ошибке
+`Unexpected token export` проверьте состояние этого PR. Это не ошибка пароля
+или подключения к PostgreSQL.
 
 ## Документация
 
@@ -82,14 +245,15 @@ git push origin dev
   - `lint`
   - `unit тесты`
   - `e2e тесты`
-- В остальных ветках запускается только `lint`.
+- Для PR в остальные ветки запускается только `lint` backend.
 
 ---
 
 ## CI-проверки
 
 - Для PR в `main` — полный набор тестов.
-- Для всех остальных веток — только линтер (`npm run lint`).
+- Для всех остальных веток — только линтер backend (`npm run lint`).
+- Автоматических проверок frontend в текущем workflow нет; запускайте их локально.
 
 ---
 
@@ -186,7 +350,8 @@ npm run migration:run
 Compose собирает API из `backend/Dockerfile`. Клиент запускайте отдельно из `frontend/` по инструкции выше.
 
 ```bash
-# Собрать образы и запустить приложение с БД, Redis и Mailpit
+# Из корня: использовать локальные значения Compose (без корневого .env)
+# и запустить backend, БД, Redis и Mailpit
 docker compose up --build -d
 
 # Приложение:     http://localhost:3000
@@ -197,8 +362,6 @@ docker compose up --build -d
 # Остановить контейнеры
 docker compose down
 
-# Остановить и удалить БД, Redis и загруженные файлы
-docker compose down -v
 ```
 
 Compose читает переменные из корневого `.env` (файл не обязателен — предусмотрены
@@ -206,17 +369,20 @@ Compose читает переменные из корневого `.env` (фай
 PostgreSQL на хосте — через `DB_PORT_HOST`. Значения по умолчанию и секреты
 из `backend/.env.example` подходят только для локального запуска: на сервере их
 нужно заменить. Локально compose запускает приложение с `NODE_ENV=development`,
-чтобы схема создавалась автоматически.
+но схема в текущей ветке создаётся миграциями при старте контейнера.
 
 В compose очередь BullMQ включена по умолчанию (`QUEUE_ENABLED=true`) и
 использует сервис `redis`. Письма отправляются в Mailpit (`MAIL_ENABLED=true`,
 `MAIL_HOST=mailpit`, `MAIL_PORT=1025`); интерфейс доступен на
 http://localhost:8025. Для реального SMTP переопределите `MAIL_*` в
-корневом `.env`.
+корневом `.env`. Не передавайте `backend/.env` из инструкции локального запуска
+в полный Compose без настройки: его `MAIL_ENABLED=false` и `QUEUE_ENABLED=false`
+перекроют значения Compose. Для контейнерного backend адрес SMTP — `mailpit`,
+а не `localhost`.
 
-При старте контейнер применяет миграции, если в образе есть
-`dist/database/data-source.js`. Если миграций в текущей ветке ещё нет,
-схема создаётся через `synchronize` в `development`-режиме. Для
+При `RUN_MIGRATIONS=auto` entrypoint применяет миграции через
+`dist/database/data-source.js` и затем отключает `synchronize`.
+В текущей ветке DataSource и начальные миграции уже есть. Для
 production-запуска:
 
 ```env
@@ -241,7 +407,9 @@ docker compose exec backend npm run seed:admin:prod
 ```
 
 Для администратора задайте `ADMIN_EMAIL` и `ADMIN_PASSWORD` в `.env` до
-запуска контейнеров.
+запуска контейнеров. Команды `seed:*:prod` доступны только для категорий
+и администратора. Пароли в образ не встраиваются.
+
 ## Миграции базы данных
 
 Выполняйте команды из `backend/`.
@@ -270,9 +438,9 @@ npm run migration:show
 
 Перед запуском скриптов PostgreSQL должен быть доступен по параметрам из
 `.env` (или по значениям по умолчанию из `src/config/db.config.ts`).
-Если локальная БД уже была создана через `synchronize`, перед первым
-`migration:run` её нужно очистить: иначе начальная миграция не сможет
-создать уже существующие таблицы.
+Если локальная БД уже была создана через `synchronize`, начальная миграция
+не сможет создать существующие таблицы. Используйте отдельную пустую БД либо
+согласуйте переход с сохранением данных.
 
 ## Очередь писем на BullMQ
 
