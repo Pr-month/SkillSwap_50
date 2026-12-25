@@ -23,8 +23,13 @@ export class User {
   @Column({ type: 'text', nullable: true })
   about!: string | null;
 
+  /**
+   * PostgreSQL date хранит только календарную дату. TypeORM отдаёт её строкой
+   * YYYY-MM-DD, поэтому не преобразуем значение в Date: иначе дата может
+   * сместиться на сутки при сохранении в часовом поясе с отрицательным UTC.
+   */
   @Column({ type: 'date', nullable: true })
-  birthdate!: Date | null;
+  birthdate!: string | null;
 
   // @Column({ type: 'varchar', length: 100, nullable: true })
   // city!: string | null;

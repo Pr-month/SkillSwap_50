@@ -88,7 +88,7 @@ export function ApiUpdateCurrentUser() {
     ApiOperation({
       summary: 'Обновить свой профиль',
       description:
-        'Все поля необязательны; пустой объект сохраняет профиль без изменений. Ответ содержит email, birthdate и role, без вычисленного age. Пароль и refreshToken не возвращаются.',
+        'Все поля необязательны; пустой объект сохраняет профиль без изменений. Ответ содержит email, birthdate в формате YYYY-MM-DD и role, без вычисленного age. Пароль и refreshToken не возвращаются.',
     }),
     ApiBody({ type: UpdateUserDto }),
     ApiOkResponse({ type: UpdatedUserResponseDto }),

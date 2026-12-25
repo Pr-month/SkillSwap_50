@@ -82,7 +82,7 @@ describe('UsersService', () => {
     );
   });
 
-  it('saves birthdate from a date string as a Date', async () => {
+  it('saves birthdate as a calendar date string without Date conversion', async () => {
     const city = { id: 7, name: 'Москва' };
     const user = {
       id: 1,
@@ -92,9 +92,12 @@ describe('UsersService', () => {
     };
     usersRepository.findOne.mockResolvedValue(user);
     citiesRepository.findOne.mockResolvedValue(city);
-    let savedUser: { city: typeof city; birthdate: Date } | undefined;
+    let savedUser: { city: typeof city; birthdate: string | null } | undefined;
     usersRepository.save.mockImplementation((updatedUser: unknown) => {
-      savedUser = updatedUser as { city: typeof city; birthdate: Date };
+      savedUser = updatedUser as {
+        city: typeof city;
+        birthdate: string | null;
+      };
       return Promise.resolve(updatedUser);
     });
 
@@ -105,7 +108,27 @@ describe('UsersService', () => {
     });
 
     expect(savedUser?.city).toEqual(city);
-    expect(savedUser?.birthdate).toBeInstanceOf(Date);
-    expect(savedUser?.birthdate.toISOString().slice(0, 10)).toBe('1990-05-15');
+    expect(savedUser?.birthdate).toBe('1990-05-15');
+  });
+
+  it('drops the time and timezone part of an ISO birthdate', async () => {
+    const user = {
+      id: 1,
+      name: 'Иван',
+      birthdate: null,
+      city: null,
+    };
+    usersRepository.findOne.mockResolvedValue(user);
+    let savedUser: { birthdate: string | null } | undefined;
+    usersRepository.save.mockImplementation((updatedUser: unknown) => {
+      savedUser = updatedUser as { birthdate: string | null };
+      return Promise.resolve(updatedUser);
+    });
+
+    await service.update(1, {
+      birthdate: '1990-05-15T23:30:00.000+03:00',
+    });
+
+    expect(savedUser?.birthdate).toBe('1990-05-15');
   });
 });

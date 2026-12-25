@@ -11,6 +11,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { City } from '../src/cities/entities/city.entity';
+import { calculateAge } from '../src/common/utils/calculate-age';
 import { User } from '../src/users/entities/user.entity';
 
 describe('Users (e2e)', () => {
@@ -205,7 +206,7 @@ describe('Users (e2e)', () => {
     });
   });
 
-  it('saves birthdate from an ISO date string', async () => {
+  it('saves and returns birthdate as a calendar date', async () => {
     const account = await register();
 
     const response = await updateMe(account.accessToken)
@@ -216,9 +217,17 @@ describe('Users (e2e)', () => {
       birthdate: '1990-05-15',
     });
 
+    const savedUser = await app
+      .get(DataSource)
+      .getRepository(User)
+      .findOneByOrFail({ id: account.id });
+    // Дату проверяем и в БД: PATCH не должен сохранять смещённые сутки.
+    expect(savedUser.birthdate).toBe('1990-05-15');
+
     const ownProfile = await findMe(account.accessToken).expect(200);
     const profileBody = ownProfile.body as { age: unknown };
-    expect(typeof profileBody.age).toBe('number');
+    // GET /users/me отдаёт возраст, поэтому дата не должна сдвинуть его расчёт.
+    expect(profileBody.age).toBe(calculateAge('1990-05-15'));
   });
 
   it('clears the city when cityId is null', async () => {

@@ -139,6 +139,28 @@ describe('ProfileForm: сохранение личных данных', () => {
     expect(getCitiesApi).toHaveBeenCalledWith('Казань');
   });
 
+  it('передаёт и сохраняет дату рождения без времени', async () => {
+    vi.mocked(updateProfileApi).mockResolvedValue({
+      ...savedUser,
+      birthdate: '1991-02-03',
+    });
+    renderProfileForm();
+
+    const birthDateInput = document.querySelector<HTMLInputElement>('input[name="birthDate"]');
+    expect(birthDateInput).not.toBeNull();
+    fireEvent.change(birthDateInput!, { target: { value: '1991-02-03' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    await waitFor(() => {
+      expect(updateProfileApi).toHaveBeenCalledWith({ birthdate: '1991-02-03' });
+    });
+    await waitFor(() => {
+      expect(document.querySelector<HTMLInputElement>('input[name="birthDate"]')?.value).toBe(
+        '1991-02-03',
+      );
+    });
+  });
+
   it('показывает ошибку, если город не удалось найти', async () => {
     vi.mocked(getCitiesApi).mockResolvedValue([]);
     renderProfileForm();

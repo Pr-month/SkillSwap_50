@@ -23,8 +23,14 @@ export class AuthUserResponseDto {
   @ApiPropertyOptional({ nullable: true })
   about!: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
-  birthdate!: Date | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: '1990-05-15',
+    description: 'Дата рождения в формате YYYY-MM-DD',
+  })
+  birthdate!: string | null;
 
   @ApiPropertyOptional({ type: CityInAuthUserDto, nullable: true })
   city!: CityInAuthUserDto | null;
