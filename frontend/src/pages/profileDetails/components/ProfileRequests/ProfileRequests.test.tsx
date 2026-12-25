@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProfileRequests } from './ProfileRequests';
 import {
   acceptRequestApi,
+  deleteRequestApi,
   getIncomingRequestsApi,
   getOutgoingRequestsApi,
   rejectRequestApi,
@@ -18,6 +19,7 @@ vi.mock('@/api/skillSwapApi', async importOriginal => {
   return {
     ...actual,
     acceptRequestApi: vi.fn(),
+    deleteRequestApi: vi.fn(),
     getIncomingRequestsApi: vi.fn(),
     getOutgoingRequestsApi: vi.fn(),
     rejectRequestApi: vi.fn(),
@@ -63,6 +65,7 @@ describe('ProfileRequests: заявки на обмен', () => {
     vi.mocked(getIncomingRequestsApi).mockResolvedValue([]);
     vi.mocked(getOutgoingRequestsApi).mockResolvedValue([]);
     vi.mocked(acceptRequestApi).mockResolvedValue(undefined);
+    vi.mocked(deleteRequestApi).mockResolvedValue({ id: outgoingRequest.id });
     vi.mocked(rejectRequestApi).mockResolvedValue(undefined);
   });
 
@@ -166,6 +169,39 @@ describe('ProfileRequests: заявки на обмен', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось отклонить заявку');
     expect(screen.getByText('Иван')).toBeInTheDocument();
+    expect(screen.getByText('Гитара')).toBeInTheDocument();
+  });
+
+  it('отменяет исходящую заявку и убирает её из списка', async () => {
+    vi.mocked(getOutgoingRequestsApi).mockResolvedValue([outgoingRequest]);
+
+    renderProfileRequests();
+    fireEvent.click(await screen.findByRole('button', { name: 'Отменить' }));
+
+    await waitFor(() => {
+      expect(deleteRequestApi).toHaveBeenCalledWith(outgoingRequest.id);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Мария' })).not.toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('К сожалению, на данный момент, заявок на обмен нет'),
+    ).toBeInTheDocument();
+    expect(getOutgoingRequestsApi).toHaveBeenCalledTimes(1);
+  });
+
+  it('оставляет исходящую заявку в списке, если отменить её не удалось', async () => {
+    vi.mocked(getOutgoingRequestsApi).mockResolvedValue([outgoingRequest]);
+    vi.mocked(deleteRequestApi).mockRejectedValue({
+      statusCode: 400,
+      message: 'Не удалось отменить заявку',
+    });
+
+    renderProfileRequests();
+    fireEvent.click(await screen.findByRole('button', { name: 'Отменить' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось отменить заявку');
+    expect(screen.getByRole('heading', { name: 'Мария' })).toBeInTheDocument();
     expect(screen.getByText('Гитара')).toBeInTheDocument();
   });
 });
