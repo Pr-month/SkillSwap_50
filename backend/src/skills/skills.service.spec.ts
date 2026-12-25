@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
+  BadRequestException,
   NotFoundException,
   ForbiddenException,
   ConflictException,
@@ -9,6 +10,7 @@ import { FindManyOptions } from 'typeorm';
 import { SkillsService } from './skills.service';
 import { Skill } from './entities/skill.entity';
 import { User } from '../users/entities/user.entity';
+import { Category } from '../categories/entities/category.entity';
 import { FilesService } from '../files/files.service';
 import { CreateSkillDto } from './dto/create-skill.dto';
 import { UpdateSkillDto } from './dto/update-skill.dto';
@@ -49,12 +51,17 @@ describe('SkillsService', () => {
     find: jest.fn<Promise<User[]>, [FindManyOptions<User>?]>(),
   };
 
+  const mockCategoriesRepo = {
+    exists: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SkillsService,
         { provide: getRepositoryToken(Skill), useValue: mockSkillsRepo },
         { provide: getRepositoryToken(User), useValue: mockUsersRepo },
+        { provide: getRepositoryToken(Category), useValue: mockCategoriesRepo },
         FilesService,
       ],
     }).compile();
@@ -66,6 +73,7 @@ describe('SkillsService', () => {
     mockSkillsRepo.remove.mockResolvedValue(undefined);
     mockSkillsRepo.exists.mockResolvedValue(false);
     mockUsersRepo.exists.mockResolvedValue(false);
+    mockCategoriesRepo.exists.mockResolvedValue(true);
   });
 
   it('должен быть определён', () => {
@@ -183,6 +191,23 @@ describe('SkillsService', () => {
       const result = await service.create(createDto, ownerId);
 
       expect(result.skillImages).toEqual([]);
+    });
+
+    it('выбрасывает BadRequestException, если категория не найдена', async () => {
+      mockCategoriesRepo.exists.mockResolvedValue(false);
+
+      await expect(
+        service.create(
+          {
+            name: 'TypeScript',
+            description: 'Язык программирования TypeScript',
+            categoryId: 999999,
+          },
+          100,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockSkillsRepo.save).not.toHaveBeenCalled();
     });
   });
 
