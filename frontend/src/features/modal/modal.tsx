@@ -1,10 +1,12 @@
 import { FC, memo, useEffect } from 'react';
-import ReactDOM from 'react-dom';
+import { createPortal } from 'react-dom';
 
 import { TModalProps } from './type';
 import { ModalUI } from '@/shared/ui/modal/modalUi';
 
-const modalRoot = document.getElementById('modals');
+// В тестовом окружении контейнера #modals может не быть,
+// поэтому используем body как запасной вариант.
+const getModalRoot = () => document.getElementById('modals') ?? document.body;
 
 export const Modal: FC<TModalProps> = memo(props => {
   const { onClose } = props;
@@ -22,7 +24,8 @@ export const Modal: FC<TModalProps> = memo(props => {
     };
   }, [onClose]);
 
+  const modalRoot = getModalRoot();
   if (!modalRoot) return null;
 
-  return ReactDOM.createPortal(<ModalUI {...props} />, modalRoot);
+  return createPortal(<ModalUI {...props} />, modalRoot);
 });
