@@ -5,7 +5,9 @@ import { Button } from '@/shared/ui/button/button';
 import { DragAndDrop } from '@/widgets/dragAndDrop/dragAndDrop';
 import { resolveBackendFileUrl } from '@/shared/utils/backendFile';
 import { getErrorMessage } from '@/shared/utils/errorMessage';
+import { Modal } from '@/features/modal/modal';
 import {
+  deleteSkillApi,
   getSkillsByAuthorApi,
   updateSkillApi,
   uploadImagesApi,
@@ -37,6 +39,9 @@ export function ProfileSkills() {
   const [editing, setEditing] = useState<TEditingSkill | null>(null);
   const [errors, setErrors] = useState<TSkillFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [skillToDelete, setSkillToDelete] = useState<TSkillDetails | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     if (!userId) {
@@ -50,6 +55,8 @@ export function ProfileSkills() {
     setLoadError('');
     setEditing(null);
     setErrors({});
+    setSkillToDelete(null);
+    setDeleteError('');
 
     getSkillsByAuthorApi(userId)
       .then(loadedSkills => {
@@ -137,6 +144,40 @@ export function ProfileSkills() {
     setErrors({});
   };
 
+  const handleDeleteClick = (skill: TSkillDetails) => {
+    setDeleteError('');
+    setSkillToDelete(skill);
+  };
+
+  const handleDeleteCancel = () => {
+    if (isDeleting) return;
+    setSkillToDelete(null);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!skillToDelete || isDeleting) return;
+
+    const deletingSkillId = skillToDelete.id;
+    setIsDeleting(true);
+    setDeleteError('');
+
+    try {
+      const deleted = await deleteSkillApi(deletingSkillId);
+
+      if (deleted?.id !== undefined && deleted?.id !== null) {
+        setSkills(current => current.filter(skill => skill.id !== deleted.id));
+        setEditing(current => (current?.skill.id === deleted.id ? null : current));
+      }
+
+      setSkillToDelete(null);
+    } catch (error) {
+      setSkillToDelete(null);
+      setDeleteError(getErrorMessage(error, 'Не удалось удалить навык'));
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!editing || isSaving) return;
 
@@ -210,6 +251,11 @@ export function ProfileSkills() {
 
   return (
     <div className={styles.container}>
+      {deleteError && (
+        <p className={styles.errorText} role="alert">
+          {deleteError}
+        </p>
+      )}
       {skills.length === 0 ? (
         <p className={styles.emptyText}>Навыки не указаны</p>
       ) : (
@@ -327,12 +373,27 @@ export function ProfileSkills() {
                     <Button type="primary" onClick={() => startEditing(skill)}>
                       Изменить навык
                     </Button>
+                    <Button type="secondary" onClick={() => handleDeleteClick(skill)}>
+                      Удалить навык
+                    </Button>
                   </div>
                 </>
               )}
             </div>
           );
         })
+      )}
+      {skillToDelete && (
+        <Modal
+          type="confirmation"
+          title="Удалить навык?"
+          description={`Навык «${skillToDelete.name}» будет удалён без возможности восстановления.`}
+          onClose={handleDeleteCancel}
+          primaryButtonText={isDeleting ? 'Удаление...' : 'Удалить'}
+          primaryButtonAction={() => void handleDeleteConfirm()}
+          secondaryButtonText="Отмена"
+          secondaryButtonAction={handleDeleteCancel}
+        />
       )}
     </div>
   );
