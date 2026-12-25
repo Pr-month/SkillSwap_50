@@ -543,12 +543,27 @@ export type IncomingRequest = {
   requestedSkill?: { title: string };
 };
 
+export type OutgoingRequest = {
+  id: number;
+  status: string;
+  receiver?: { id: number; name: string };
+  offeredSkill?: { title: string };
+  requestedSkill?: { title: string };
+};
+
 /**
  * Входящие заявки текущего пользователя.
  * Для каждой заявки бэкенд возвращает отправителя и оба навыка обмена.
  */
 export const getIncomingRequestsApi = (): Promise<IncomingRequest[]> =>
   requestWithAuth<IncomingRequest[]>(`${API_BASE_URL}/requests/incoming`);
+
+/**
+ * Исходящие заявки текущего пользователя.
+ * Для каждой заявки бэкенд возвращает получателя и оба навыка обмена.
+ */
+export const getOutgoingRequestsApi = (): Promise<OutgoingRequest[]> =>
+  requestWithAuth<OutgoingRequest[]>(`${API_BASE_URL}/requests/outgoing`);
 
 export type TCreateRequestData = {
   offeredSkillId: number;
