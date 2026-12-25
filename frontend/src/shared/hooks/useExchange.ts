@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 
+import { createRequestApi } from '@/api/skillSwapApi';
 import { addRequest } from '@/services/slices/exchangeSlice';
 import { useDispatch, useSelector } from '@/services/store/store';
 
@@ -20,20 +21,37 @@ export const useExchange = () => {
   );
 
   const sendExchangeRequest = useCallback(
-    (toUserId: string, offeredSkillId: string, requestedSkillId: string) => {
+    async (toUserId: string, offeredSkillId: string, requestedSkillId: string) => {
       if (!currentUser) {
         throw new Error('Cannot send request: user not authenticated');
       }
 
+      const numericOfferedSkillId = Number(offeredSkillId);
+      const numericRequestedSkillId = Number(requestedSkillId);
+
+      if (
+        !Number.isInteger(numericOfferedSkillId) ||
+        numericOfferedSkillId <= 0 ||
+        !Number.isInteger(numericRequestedSkillId) ||
+        numericRequestedSkillId <= 0
+      ) {
+        throw new Error('Некорректный навык для обмена');
+      }
+
+      const createdRequest = await createRequestApi({
+        offeredSkillId: numericOfferedSkillId,
+        requestedSkillId: numericRequestedSkillId,
+      });
+
       const newRequest = {
+        id: createdRequest.id,
         fromUserId: currentUser._id,
         fromUserName: currentUser.name,
         toUserId,
-        offeredSkillId,
-        requestedSkillId,
-        isRead: false,
-        createdAt: new Date().toISOString(),
-        id: `req_${Date.now()}`,
+        offeredSkillId: String(numericOfferedSkillId),
+        requestedSkillId: String(numericRequestedSkillId),
+        isRead: createdRequest.isRead ?? false,
+        createdAt: createdRequest.createdAt ?? new Date().toISOString(),
       };
 
       dispatch(addRequest(newRequest));

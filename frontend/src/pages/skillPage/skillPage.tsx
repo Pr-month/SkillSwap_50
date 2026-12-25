@@ -2,9 +2,8 @@ import { Modal } from '@/features/modal/modal';
 import { Button } from '@/shared/ui/button/button';
 import { RadioUI } from '@/shared/ui/radio/radio';
 import { useExchange } from '@/shared/hooks/useExchange';
-import { useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import SkillCard from '@/widgets/skillCard/skillCard';
 import SameOffers from '@/widgets/sameOffers/sameOffers';
 import UserInfo from '@/widgets/userInfo/userInfo';
@@ -13,6 +12,7 @@ import { LoginRequiredModal } from '@/features/loginRequiredModal/loginRequiredM
 import { AlreadyProposedModal } from '@/features/alreadyProposedModal/alreadyProposedModal';
 import {
   addSkillToFavoriteApi,
+  getCatalogSkillsApi,
   getSimilarUsersApi,
   getSkillByIdApi,
   getUserByIdApi,
@@ -22,6 +22,12 @@ import type { User } from '@/entities/user/model/types';
 import { toAuthorUser, toSimilarUser, toTeachableSkill } from './skillPage.utils';
 import { useDispatch, useSelector } from '@/services/store/store';
 import { removeFavorite, setLike } from '@/services/slices/likeSlice';
+import { getErrorMessage } from '@/shared/utils/errorMessage';
+
+type TOwnSkillOption = {
+  id: string;
+  name: string;
+};
 
 const SkillPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +42,11 @@ const SkillPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [favoriteError, setFavoriteError] = useState('');
+  const [ownSkills, setOwnSkills] = useState<TOwnSkillOption[]>([]);
+  const [isOwnSkillsLoading, setIsOwnSkillsLoading] = useState(false);
+  const [ownSkillsError, setOwnSkillsError] = useState('');
+  const [exchangeError, setExchangeError] = useState('');
+  const [isExchangeSending, setIsExchangeSending] = useState(false);
 
   useEffect(() => {
     if (!id) {
@@ -51,6 +62,7 @@ const SkillPage: React.FC = () => {
     setIsLoading(true);
     setError('');
     setFavoriteError('');
+    setExchangeError('');
     setSkill(null);
     setAuthor(null);
 
@@ -113,58 +125,151 @@ const SkillPage: React.FC = () => {
   const authUser = useSelector(state => state.authUser.data);
   const [selectedSkillId, setSelectedSkillId] = useState('');
   const { sendExchangeRequest, hasSentRequest } = useExchange();
-  const ownSkill = authUser?.canTeach;
-  const ownSkills = ownSkill?.customSkillId && ownSkill.name?.trim() ? [ownSkill] : [];
+  const fallbackOwnSkills = useMemo<TOwnSkillOption[]>(() => {
+    const ownSkill = authUser?.canTeach;
+
+    return ownSkill?.customSkillId && ownSkill.name?.trim()
+      ? [{ id: ownSkill.customSkillId, name: ownSkill.name }]
+      : [];
+  }, [authUser]);
 
   const handleExchangeProposal = useCallback(() => {
     setSelectedSkillId('');
+    setExchangeError('');
+    setOwnSkillsError('');
+    setOwnSkills(fallbackOwnSkills);
+    setIsOwnSkillsLoading(Boolean(authUser) && fallbackOwnSkills.length === 0);
     setModalState(authUser ? 'chooseSkill' : 'login');
-  }, [authUser]);
+  }, [authUser, fallbackOwnSkills]);
 
-  const handleConfirmExchange = () => {
-    if (!authUser || !authorUser?.canTeach) return;
-    const ownerId = authorUser._id;
-    if (
-      authUser._id === ownerId ||
-      !ownSkills.some(skill => skill.customSkillId === selectedSkillId) ||
-      hasSentRequest(ownerId)
-    ) {
+  useEffect(() => {
+    if (modalState !== 'chooseSkill' || !currentUserId) return;
+
+    // GET /users/me не возвращает навыки, поэтому недостающие свои навыки
+    // загружаем отдельно и показываем их в выборе для обмена.
+    if (fallbackOwnSkills.length > 0) {
+      setOwnSkills(fallbackOwnSkills);
+      setOwnSkillsError('');
+      setIsOwnSkillsLoading(false);
       return;
     }
 
-    sendExchangeRequest(ownerId, selectedSkillId, authorUser.canTeach.customSkillId);
-    setModalState('alreadyProposed');
+    let cancelled = false;
+    setIsOwnSkillsLoading(true);
+    setOwnSkillsError('');
+
+    getCatalogSkillsApi()
+      .then(skills => {
+        if (cancelled) return;
+        setOwnSkills(
+          skills
+            .filter(skill => String(skill.authorId) === String(currentUserId))
+            .map(skill => ({ id: String(skill.id), name: skill.name })),
+        );
+      })
+      .catch(loadError => {
+        if (cancelled) return;
+        setOwnSkillsError(getErrorMessage(loadError, 'Не удалось загрузить ваши навыки'));
+      })
+      .finally(() => {
+        if (!cancelled) setIsOwnSkillsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserId, fallbackOwnSkills, modalState]);
+
+  const handleConfirmExchange = async () => {
+    if (!authUser || !skill || isExchangeSending) return;
+    const ownerId = String(skill.authorId);
+    const selectedSkill = ownSkills.find(ownSkill => ownSkill.id === selectedSkillId);
+    if (authUser._id === ownerId || !selectedSkill || hasSentRequest(ownerId)) {
+      return;
+    }
+
+    setIsExchangeSending(true);
+    setExchangeError('');
+
+    try {
+      await sendExchangeRequest(ownerId, selectedSkill.id, String(skill.id));
+      setModalState('alreadyProposed');
+    } catch (sendError) {
+      setExchangeError(getErrorMessage(sendError, 'Не удалось отправить заявку на обмен'));
+    } finally {
+      setIsExchangeSending(false);
+    }
   };
 
   const renderModal = () => {
-    const closeModal = () => setModalState('none');
+    const closeModal = () => {
+      if (isExchangeSending) return;
+      setModalState('none');
+    };
+
     switch (modalState) {
       case 'login':
         return <LoginRequiredModal onClose={closeModal} />;
       case 'chooseSkill':
+        if (!ownSkills.length && isOwnSkillsLoading) {
+          return (
+            <Modal type="info" title="Выберите навык для обмена" onClose={closeModal}>
+              <p className={styles.exchangeMessage}>Загружаем ваши навыки...</p>
+              <div className={styles.exchangeButtons}>
+                <Button type="secondary" onClick={closeModal}>
+                  Отмена
+                </Button>
+              </div>
+            </Modal>
+          );
+        }
+
+        if (!ownSkills.length && ownSkillsError) {
+          return (
+            <Modal
+              type="confirmation"
+              title="Не удалось загрузить ваши навыки"
+              description={ownSkillsError}
+              onClose={closeModal}
+              primaryButtonText="Понятно"
+              primaryButtonAction={closeModal}
+            />
+          );
+        }
+
         return ownSkills.length ? (
           <Modal type="info" title="Выберите навык для обмена" onClose={closeModal}>
             <div className={styles.exchangeSkills}>
-              {ownSkills.map(skill => (
+              {ownSkills.map(ownSkill => (
                 <RadioUI
-                  key={skill.customSkillId}
-                  id={`exchange-skill-${skill.customSkillId}`}
+                  key={ownSkill.id}
+                  id={`exchange-skill-${ownSkill.id}`}
                   name="exchange-skill"
-                  label={skill.name}
-                  checked={selectedSkillId === skill.customSkillId}
-                  onChange={() => setSelectedSkillId(skill.customSkillId)}
+                  label={ownSkill.name}
+                  checked={selectedSkillId === ownSkill.id}
+                  onChange={() => {
+                    setSelectedSkillId(ownSkill.id);
+                    setExchangeError('');
+                  }}
                 />
               ))}
             </div>
+            {exchangeError && (
+              <p className={styles.exchangeError} role="alert">
+                {exchangeError}
+              </p>
+            )}
             <div className={styles.exchangeButtons}>
               <Button type="secondary" onClick={closeModal}>
                 Отмена
               </Button>
               <Button
-                disabled={!ownSkills.some(skill => skill.customSkillId === selectedSkillId)}
-                onClick={handleConfirmExchange}
+                disabled={
+                  isExchangeSending || !ownSkills.some(ownSkill => ownSkill.id === selectedSkillId)
+                }
+                onClick={() => void handleConfirmExchange()}
               >
-                Предложить обмен
+                {isExchangeSending ? 'Отправляем...' : 'Предложить обмен'}
               </Button>
             </div>
           </Modal>
