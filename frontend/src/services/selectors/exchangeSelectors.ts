@@ -19,6 +19,10 @@ export const selectFromUserExchangeRequest = createSelector(
   },
 );
 
+export const selectRejectedOutgoing = createSelector([selectExchageRequests], requests =>
+  requests.filter(req => req.type === 'outgoing' && req.status === 'rejected'),
+);
+
 export const selectNewRequests = createSelector([selectExchageRequests], requests =>
   requests.filter(req => !req.isRead),
 );

@@ -34,7 +34,8 @@ export function ApiCreateSkill() {
     ApiBearerAuth(),
     ApiOperation({
       summary: 'Создать новый навык',
-      description: 'Создание навыка требует авторизации. Возвращает созданный навык.',
+      description:
+        'Создание навыка требует авторизации. Возвращает созданный навык.',
     }),
     ApiBody({ type: CreateSkillDto }),
     ApiCreatedResponse({ type: PaginatedSkillsResponseDto }),
@@ -149,7 +150,8 @@ export function ApiDeleteSkill() {
     ApiBearerAuth(),
     ApiOperation({
       summary: 'Удалить навык по ID',
-      description: 'Удаление навыка требует авторизации. Можно удалить только свои навыки.',
+      description:
+        'Удаление навыка требует авторизации. Можно удалить только свои навыки.',
     }),
     ApiParam({ name: 'id', type: Number, example: 1 }),
     ApiOkResponse({

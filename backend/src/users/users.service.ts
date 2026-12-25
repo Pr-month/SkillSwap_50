@@ -14,6 +14,16 @@ import { calculateAge } from '../common/utils/calculate-age';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import * as bcrypt from 'bcrypt';
 
+/**
+ * Оставляет от ISO-даты только календарную часть YYYY-MM-DD.
+ * Время и смещение часового пояса к дате рождения не относятся.
+ */
+function normalizeBirthdate(value: string | null | undefined): string | null {
+  if (!value) return null;
+
+  return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : value;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -24,7 +34,7 @@ export class UsersService {
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const { cityId, ...rest } = createUserDto;
+    const { cityId, birthdate, ...rest } = createUserDto;
 
     let city: City | null = null;
     if (cityId !== undefined && cityId !== null) {
@@ -34,7 +44,11 @@ export class UsersService {
       }
     }
 
-    const newUser = this.usersRepository.create({ ...rest, city });
+    const newUser = this.usersRepository.create({
+      ...rest,
+      city,
+      birthdate: normalizeBirthdate(birthdate),
+    });
     return this.usersRepository.save(newUser);
   }
 
@@ -44,19 +58,20 @@ export class UsersService {
       order: { id: 'ASC' },
     });
 
-    return users.map((user) => ({
-      id: user.id,
-      name: user.name,
-      about: user.about,
-      city: user.city,
-      gender: user.gender,
-      avatar: user.avatar,
-      age: calculateAge(user.birthdate),
-    }));
+    return users.map((user) => this.toProfile(user));
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} user`;
+  async findOne(id: number) {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      relations: { city: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Пользователь не найден');
+    }
+
+    return this.toProfile(user);
   }
 
   async findMe(id: number) {
@@ -69,6 +84,11 @@ export class UsersService {
       throw new NotFoundException('Пользователь не найден');
     }
 
+    return this.toProfile(user);
+  }
+
+  /** Публичные поля профиля без email, пароля, токенов и ролей. */
+  private toProfile(user: User) {
     return {
       id: user.id,
       name: user.name,
@@ -113,8 +133,9 @@ export class UsersService {
 
     if (updateUserDto.name !== undefined) user.name = updateUserDto.name;
     if (updateUserDto.about !== undefined) user.about = updateUserDto.about;
-    if (updateUserDto.birthdate !== undefined)
-      user.birthdate = updateUserDto.birthdate;
+    if (updateUserDto.birthdate !== undefined) {
+      user.birthdate = normalizeBirthdate(updateUserDto.birthdate);
+    }
     if (updateUserDto.gender !== undefined) user.gender = updateUserDto.gender;
     if (updateUserDto.avatar !== undefined) user.avatar = updateUserDto.avatar;
 

@@ -11,6 +11,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { City } from '../src/cities/entities/city.entity';
+import { calculateAge } from '../src/common/utils/calculate-age';
 import { User } from '../src/users/entities/user.entity';
 
 describe('Users (e2e)', () => {
@@ -131,6 +132,35 @@ describe('Users (e2e)', () => {
     }
   });
 
+  it('returns a public profile by id without requiring a token', async () => {
+    const account = await register('Public profile');
+    const city = await createCity();
+    await updateMe(account.accessToken).send({ cityId: city.id }).expect(200);
+
+    const response = await http().get(`/users/${account.id}`).expect(200);
+
+    expect(response.body).toEqual({
+      id: account.id,
+      name: account.name,
+      about: null,
+      city,
+      gender: null,
+      avatar: null,
+      age: null,
+    });
+    expect(response.body).not.toHaveProperty('email');
+    expect(response.body).not.toHaveProperty('password');
+    expect(response.body).not.toHaveProperty('refreshToken');
+  });
+
+  it('returns 404 for an unknown user id', async () => {
+    await http().get('/users/999999').expect(404);
+  });
+
+  it('rejects a non-numeric user id', async () => {
+    await http().get('/users/not-a-number').expect(400);
+  });
+
   it.each([
     ['get', '/users/me'],
     ['patch', '/users/me'],
@@ -174,6 +204,30 @@ describe('Users (e2e)', () => {
       about: null,
       city: null,
     });
+  });
+
+  it('saves and returns birthdate as a calendar date', async () => {
+    const account = await register();
+
+    const response = await updateMe(account.accessToken)
+      .send({ birthdate: '1990-05-15' })
+      .expect(200);
+    expect(response.body).toMatchObject({
+      id: account.id,
+      birthdate: '1990-05-15',
+    });
+
+    const savedUser = await app
+      .get(DataSource)
+      .getRepository(User)
+      .findOneByOrFail({ id: account.id });
+    // Дату проверяем и в БД: PATCH не должен сохранять смещённые сутки.
+    expect(savedUser.birthdate).toBe('1990-05-15');
+
+    const ownProfile = await findMe(account.accessToken).expect(200);
+    const profileBody = ownProfile.body as { age: unknown };
+    // GET /users/me отдаёт возраст, поэтому дата не должна сдвинуть его расчёт.
+    expect(profileBody.age).toBe(calculateAge('1990-05-15'));
   });
 
   it('clears the city when cityId is null', async () => {

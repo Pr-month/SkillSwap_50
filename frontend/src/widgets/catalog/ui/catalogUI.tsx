@@ -2,12 +2,14 @@ import React from 'react';
 import styles from '../catalog.module.css';
 import { UserSection } from '@/widgets/userSection/userSection';
 import { User } from '@/entities/user/model/types';
+import type { CatalogSkill } from '@/api/skillSwapApi';
 //import CatalogCategory from '@/widgets/catalogCategory/fake/catalogCategory';
 
 // Типы можно оставить как есть или упростить, если компонент всегда получает все пропсы
 interface CategorySection {
   title: string;
   users: User[];
+  skills?: CatalogSkill[];
   showAllButton?: boolean;
   onShowAll?: () => void;
 }
@@ -41,6 +43,7 @@ export const CatalogUI: React.FC<CatalogUIProps> = ({
           key={section.title}
           title={section.title}
           users={section.users}
+          skills={section.skills}
           showAllButton={section.showAllButton}
           onShowAll={section.onShowAll}
           // Пропсы для бесконечной прокрутки передаем только нужной категории

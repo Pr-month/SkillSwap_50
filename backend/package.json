@@ -31,7 +31,7 @@
     "seed:skills": "ts-node -r ts-node/register src/database/seeds/skills.seed.ts",
     "seed:all": "ts-node -r ts-node/register src/database/seeds/master.seeding.ts",
     "seed:users": "ts-node -r tsconfig-paths/register src/database/seeds/users.seed.ts",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -47,12 +47,15 @@
     "@nestjs/typeorm": "^11.0.3",
     "@nestjs/websockets": "^11.2.12",
     "bcrypt": "^6.0.0",
+    "bullmq": "^5.81.6",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.10",
     "helmet": "^8.3.0",
+    "nodemailer": "^10.6.7",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
+    "passport-yandex": "^0.0.5",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
@@ -72,6 +75,7 @@
     "@types/jest": "^29.5.14",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.10.7",
+    "@types/nodemailer": "^8.0.2",
     "@types/passport-jwt": "^4.0.1",
     "@types/supertest": "^6.0.2",
     "eslint": "^9.18.0",

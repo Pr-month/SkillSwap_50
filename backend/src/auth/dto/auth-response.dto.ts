@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserGender, UserRole } from '../../users/users.enums';
+import { OAuthProvider } from '../oauth.enums';
 
 class CityInAuthUserDto {
   @ApiProperty({ example: 1 })
@@ -22,8 +23,14 @@ export class AuthUserResponseDto {
   @ApiPropertyOptional({ nullable: true })
   about!: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
-  birthdate!: Date | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: '1990-05-15',
+    description: 'Дата рождения в формате YYYY-MM-DD',
+  })
+  birthdate!: string | null;
 
   @ApiPropertyOptional({ type: CityInAuthUserDto, nullable: true })
   city!: CityInAuthUserDto | null;
@@ -55,4 +62,12 @@ export class RefreshResponseDto {
 
   @ApiProperty()
   refreshToken!: string;
+}
+
+export class LinkOAuthAccountResponseDto {
+  @ApiProperty({ example: true })
+  linked!: boolean;
+
+  @ApiProperty({ enum: OAuthProvider, example: OAuthProvider.YANDEX })
+  provider!: OAuthProvider;
 }

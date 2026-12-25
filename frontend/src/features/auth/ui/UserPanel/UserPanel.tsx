@@ -1,16 +1,29 @@
+import { useRejectedRequestNotifications } from '@/shared/hooks/useRejectedRequestNotifications';
+import { useAcceptedRequestNotifications } from '@/shared/hooks/useAcceptedRequestNotifications';
+import { useNewRequestNotifications } from '@/shared/hooks/useNewRequestNotifications';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useClickOutside } from '@/shared/hooks/useClickOutside';
 import { useState, useRef, useEffect } from 'react';
 import { NotificationMenu } from '../NotificationMenu/NotificationMenu';
 import styles from './UserPanel.module.css';
 import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from '@/services/store/store';
+import { userSliceActions, userSliceSelectors } from '@/services/slices/authSlice';
+import { logoutUserApi } from '@/services/thunk/authUser';
+import { resolveBackendFileUrl } from '@/shared/utils/backendFile';
 
 export const UserPanel = () => {
-  const { user, logout } = useAuth();
+  useNewRequestNotifications();
+  useAcceptedRequestNotifications();
+  useRejectedRequestNotifications();
+  const { logout } = useAuth();
+  const dispatch = useDispatch();
+  const user = useSelector(userSliceSelectors.selectUser);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const avatar = typeof user?.image === 'string' ? resolveBackendFileUrl(user.image) : '';
 
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
   const toggleNotifications = () => setIsNotificationsOpen(!isNotificationsOpen);
@@ -19,9 +32,16 @@ export const UserPanel = () => {
     setIsNotificationsOpen(false);
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
+  const handleLogout = async () => {
+    try {
+      await dispatch(logoutUserApi()).unwrap();
+    } catch {
+      // Локальная сессия очищается в любом случае, чтобы вернуть гостевую шапку.
+    } finally {
+      dispatch(userSliceActions.clearUserData());
+      logout();
+      navigate('/');
+    }
   };
 
   useClickOutside(panelRef, closeAll);
@@ -51,9 +71,9 @@ export const UserPanel = () => {
         <div className={styles.userInfo} onClick={toggleMenu}>
           <span className={styles.userName}>{user?.name}</span>
           <div className={styles.avatar}>
-            {user?.avatar ? (
+            {avatar ? (
               <img
-                src={user.avatar}
+                src={avatar}
                 alt="User avatar"
                 className={styles.avatarImage}
                 onError={e => {

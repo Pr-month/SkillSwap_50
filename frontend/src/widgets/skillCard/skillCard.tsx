@@ -1,3 +1,4 @@
+import { useSelector } from '@/services/store/store';
 import { useState, useCallback, useMemo } from 'react';
 // import { useAuth } from '@/features/auth/context/AuthContext'; //временно заменён на жёсткое значение
 import { Dropdown } from '@/shared/ui/dropdown/dropdown';
@@ -10,6 +11,7 @@ import arrowRight from '@/app/assets/static/images/icons/arrow-chevron-right.svg
 import styles from './skillCard.module.css';
 import { Button } from '@/shared/ui/button/button';
 import { useExchange } from '@/shared/hooks/useExchange';
+import { resolveBackendFileUrl } from '@/shared/utils/backendFile';
 
 export interface TeachableSkill {
   customSkillId: string;
@@ -28,6 +30,8 @@ export interface SkillCardProps {
   onExchangeClick?: () => void;
   ownerId: string;
   ownerName?: string;
+  isLiked?: boolean;
+  onLikeClick?: () => void;
 }
 
 const SkillCard: React.FC<SkillCardProps> = ({
@@ -38,16 +42,22 @@ const SkillCard: React.FC<SkillCardProps> = ({
   className,
   onExchangeClick,
   ownerId,
+  isLiked,
+  onLikeClick,
 }) => {
-  const { sendExchangeRequest, hasSentRequest } = useExchange();
+  const { hasSentRequest } = useExchange();
+  const isOwnSkill = useSelector(state => state.authUser.data?._id === ownerId);
   const alreadyRequested = hasSentRequest(ownerId);
 
   // === Извлечение изображений ===
   const mainImage = useMemo(
-    () => (skill.image && skill.image[0]) || '/placeholder.jpg',
+    () => resolveBackendFileUrl(skill.image?.[0]) || '/placeholder.jpg',
     [skill.image],
   );
-  const previewImages = useMemo(() => (skill.image ? skill.image.slice(1) : []), [skill.image]);
+  const previewImages = useMemo(
+    () => (skill.image ? skill.image.slice(1).map(resolveBackendFileUrl) : []),
+    [skill.image],
+  );
 
   // === Все изображения для слайдера ===
   const allImages = useMemo(() => [mainImage, ...previewImages], [mainImage, previewImages]);
@@ -75,9 +85,8 @@ const SkillCard: React.FC<SkillCardProps> = ({
     [totalImages],
   );
 
-  const handleClick = async () => {
-    if (alreadyRequested) return;
-    await sendExchangeRequest(ownerId);
+  const handleClick = () => {
+    if (alreadyRequested || isOwnSkill) return;
     onExchangeClick?.();
   };
 
@@ -105,6 +114,8 @@ const SkillCard: React.FC<SkillCardProps> = ({
               itemId={skill.customSkillId}
               className={styles.actionButton}
               ariaLabel="Понравилось"
+              isLiked={isLiked}
+              onClick={onLikeClick}
             />
             <ShareButton
               title={skill.name}
@@ -132,7 +143,7 @@ const SkillCard: React.FC<SkillCardProps> = ({
 
             {renderButton ? (
               renderButton()
-            ) : alreadyRequested ? (
+            ) : isOwnSkill ? null : alreadyRequested ? (
               <Button onClick={() => {}} type="secondary">
                 <span className={styles.contentClock}>
                   <div className={styles.clock}></div>

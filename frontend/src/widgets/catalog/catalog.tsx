@@ -1,17 +1,19 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { CatalogUI } from './ui/catalogUI';
 import { useSelector } from '@/services/store/store';
-import { selectCatalogItems, selectCatalogLoading } from '@/services/selectors/catalogSelectors';
+import { selectCatalogItems } from '@/services/selectors/catalogSelectors';
 import { User } from '@/entities/user/model/types';
 import { UserSection } from '../userSection/userSection';
 import styles from './catalog.module.css';
 import { selectLikedItems } from '@/services/selectors/likeSelectors';
 import useFilteredUsers from '@/shared/hooks/useFilterCatalog';
 import { useExchange } from '@/shared/hooks/useExchange';
+import { getSkillsPageApi, type CatalogSkill } from '@/api/skillSwapApi';
 
 type CategorySection = {
   title: string;
   users: User[];
+  skills?: CatalogSkill[];
   showAllButton?: boolean;
   onShowAll?: () => void;
 };
@@ -23,12 +25,14 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
   isFiltered,
 }) => {
   const [currentCategory, setCurrentCategory] = useState<ProfileCategory | null>(null);
+  const error = useSelector(state => state.catalog.error);
   const allUsers = useSelector(selectCatalogItems) as User[];
   const likedItems = useSelector(selectLikedItems);
   const filteredUsers = useFilteredUsers() as User[];
-  const loading = useSelector(selectCatalogLoading);
-  const [hasMore, setHasMore] = useState(true);
-  const [displayedUsers, setDisplayedUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [total, setTotal] = useState<number | null>(null);
+  const [displayedSkills, setDisplayedSkills] = useState<CatalogSkill[]>([]);
+  const hasMore = total === null || displayedSkills.length < total;
   const { hasSentRequest } = useExchange();
   const currentUser = useSelector(state => state.authUser.data);
 
@@ -53,12 +57,14 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
     return {
       // Для "Точное соответствие" (заглушка)
       // Так как эту часть не описали достаточно, временно тут будут обобрадаться те карточки, кому мы предложили обмен
-      match: currentUser ? usersToCategorize.filter(user => hasSentRequest(user._id)) : [],
+      match: currentUser
+        ? usersToCategorize.filter(user => hasSentRequest(user.authorId ?? user._id))
+        : [],
 
       // "Популярное" - пользователи с лайками
-      popular: usersToCategorize.filter(user => likedItems[user._id]),
+      popular: usersToCategorize.filter(user => likedItems[user._id] || user.likes.length > 0),
 
-      // "Новое" - 9 самых новых по дате создания
+      // "Новое" - 9 первых по дате (API без даты уже отсортирован по ID DESC).
       new: [...usersToCategorize]
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
         .slice(0, 9),
@@ -82,7 +88,7 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
       case 'category':
         return categorizedUsers[currentCategory!];
       default:
-        return displayedUsers;
+        return categorizedUsers.recommended;
     }
   };
 
@@ -93,31 +99,32 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
     return Math.ceil(20 / columns) * columns;
   };
 
-  // Инициализация "Рекомендуем" (все пользователи)
-  useEffect(() => {
-    if (displayMode === 'default' && !currentCategory) {
-      const initialItems = categorizedUsers.recommended.slice(0, getItemsPerLoad());
-      setDisplayedUsers(initialItems);
-      setHasMore(initialItems.length < categorizedUsers.recommended.length);
+  const loadSkills = useCallback(async (offset: number, signal?: AbortSignal) => {
+    setLoading(true);
+    try {
+      const page = await getSkillsPageApi(offset, getItemsPerLoad(), signal);
+      if (signal?.aborted) return;
+      setDisplayedSkills(prev => (offset === 0 ? page.skills : [...prev, ...page.skills]));
+      setTotal(page.total);
+    } catch (error) {
+      if (!signal?.aborted) console.error('Ошибка загрузки навыков:', error);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [displayMode, currentCategory, categorizedUsers.recommended]);
+  }, []);
+
+  // Инициализация "Рекомендуем"
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSkills(0, controller.signal);
+    return () => controller.abort();
+  }, [loadSkills]);
 
   // Подгрузка "Рекомендуем"
-  const handleLoadMore = useCallback(() => {
+  const handleLoadMore = () => {
     if (loading || !hasMore) return;
-
-    //setLoading(true);
-    setTimeout(() => {
-      const nextItems = categorizedUsers.recommended.slice(
-        displayedUsers.length,
-        displayedUsers.length + getItemsPerLoad(),
-      );
-
-      setDisplayedUsers(prev => [...prev, ...nextItems]);
-      setHasMore(displayedUsers.length + nextItems.length < categorizedUsers.recommended.length);
-      //setLoading(false);
-    }, 500);
-  }, [loading, hasMore, displayedUsers.length, categorizedUsers.recommended]);
+    void loadSkills(displayedSkills.length);
+  };
 
   // Заголовок для текущего режима
   const getCurrentTitle = () => {
@@ -173,7 +180,8 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
       },
       {
         title: 'Рекомендуем',
-        users: displayedUsers,
+        users: [],
+        skills: displayedSkills,
         showAllButton: false,
       },
     ];
@@ -186,13 +194,18 @@ const Catalog: React.FC<{ isAuthenticated: boolean; isFiltered: boolean }> = ({
     };
   };
 
+  if (loading && allUsers.length === 0) return <p>Загрузка...</p>;
+  if (error) return <p role="alert">{error}</p>;
+  if (allUsers.length === 0) return <p>Нет доступных навыков.</p>;
+
   // Режим просмотра секции
   if (displayMode !== 'default') {
     const currentUsers = getCurrentUsers();
     const shouldRenderEmpty = currentUsers.length === 0;
+    const isFilteredView = displayMode === 'auto-filter' || displayMode === 'forced-filter';
 
     return (
-      <div className={styles.catalog}>
+      <div className={`${styles.catalog} ${isFilteredView ? styles.catalogFiltered : ''}`}>
         {displayMode === 'category' && (
           <button onClick={handleBack} className={styles.backButton}>
             ← Назад к категориям

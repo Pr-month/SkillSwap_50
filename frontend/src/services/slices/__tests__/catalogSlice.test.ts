@@ -1,6 +1,33 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { catalogReducer, fetchCatalog, setSearchQuery } from '../catalogSlice';
-import { usersData } from '@/shared/mocks/usersData';
+import { configureStore } from '@reduxjs/toolkit';
+import { getCatalogSkillsApi, getUsersApi } from '@/api/skillSwapApi';
+
+vi.mock('@/api/skillSwapApi', () => ({
+  getCatalogSkillsApi: vi.fn(),
+  getUsersApi: vi.fn(),
+}));
+
+const author = {
+  id: 7,
+  name: 'Анна',
+  about: 'Преподаватель',
+  city: { id: 1, name: 'Москва' },
+  gender: 'FEMALE' as const,
+  avatar: '/uploads/avatar.png',
+  age: 24,
+};
+
+const skill = {
+  id: 21,
+  authorId: 7,
+  name: 'React',
+  description: 'Основы React',
+  skillImages: ['/uploads/react.png'],
+  likedByUserIds: ['2'],
+};
+
+const makeStore = () => configureStore({ reducer: { catalog: catalogReducer } });
 
 const localStorageMock = {
   getItem: vi.fn(),
@@ -52,33 +79,53 @@ describe('catalogSlice', () => {
     });
 
     describe('fetchCatalog.fulfilled', () => {
-      it('should load users from cache if available', () => {
-        const cachedUsers = [usersData[0], usersData[1]];
-        localStorageMock.getItem.mockReturnValue(JSON.stringify(cachedUsers));
+      it('loads skills and matches authors without reading or writing the cache', async () => {
+        vi.mocked(getCatalogSkillsApi).mockResolvedValue([skill, { ...skill, id: 22, name: 'TypeScript' }]);
+        vi.mocked(getUsersApi).mockResolvedValue([author]);
+        const store = makeStore();
+        await store.dispatch(fetchCatalog());
 
-        const action = { type: fetchCatalog.fulfilled.type, payload: cachedUsers };
-        const state = catalogReducer(undefined, action);
-
-        expect(state.users).toEqual(cachedUsers);
+        const state = store.getState().catalog;
         expect(state.loading).toBe(false);
-        expect(localStorageMock.setItem).toHaveBeenCalledWith(
-          'catalog_profiles',
-          JSON.stringify(cachedUsers),
-        );
+        expect(state.users).toHaveLength(2);
+        expect(state.users.map(card => card._id)).toEqual(['21', '22']);
+        expect(state.users[0]).toMatchObject({
+          authorId: '7', name: 'Анна', image: '/uploads/avatar.png',
+          age: 24, city: 'Москва', gender: 'female', likes: ['2'],
+          canTeach: { name: 'React', image: ['/uploads/react.png'], customSkillId: '21' },
+          wantsToLearn: [],
+        });
+        expect(localStorageMock.getItem).not.toHaveBeenCalled();
+        expect(localStorageMock.setItem).not.toHaveBeenCalled();
       });
 
-      it('should load users from usersData if no cache', () => {
-        localStorageMock.getItem.mockReturnValue(null);
+      it('ignores a skill with a missing author and handles nullable fields', async () => {
+        vi.mocked(getCatalogSkillsApi).mockResolvedValue([
+          { ...skill, skillImages: null, likedByUserIds: null },
+          { ...skill, id: 22, authorId: 999 },
+        ]);
+        vi.mocked(getUsersApi).mockResolvedValue([{ ...author, city: null, gender: null, age: null }]);
+        const store = makeStore();
+        await store.dispatch(fetchCatalog());
+        const { users } = store.getState().catalog;
+        expect(users).toHaveLength(1);
+        expect(users[0]).toMatchObject({ city: '', gender: 'any', age: null, likes: [], canTeach: { image: [] } });
+      });
 
-        const action = { type: fetchCatalog.fulfilled.type, payload: usersData };
-        const state = catalogReducer(undefined, action);
+      it('returns an empty list when no skills exist', async () => {
+        vi.mocked(getCatalogSkillsApi).mockResolvedValue([]);
+        vi.mocked(getUsersApi).mockResolvedValue([author]);
+        const store = makeStore();
+        await store.dispatch(fetchCatalog());
+        expect(store.getState().catalog.users).toEqual([]);
+      });
 
-        expect(state.users).toEqual(usersData);
-        expect(state.loading).toBe(false);
-        expect(localStorageMock.setItem).toHaveBeenCalledWith(
-          'catalog_profiles',
-          JSON.stringify(usersData),
-        );
+      it('reports an API error without falling back to mocks', async () => {
+        vi.mocked(getCatalogSkillsApi).mockRejectedValue(new Error('HTTP error'));
+        vi.mocked(getUsersApi).mockResolvedValue([author]);
+        const store = makeStore();
+        await store.dispatch(fetchCatalog());
+        expect(store.getState().catalog).toMatchObject({ users: [], loading: false, error: 'Ошибка загрузки профилей' });
       });
     });
 

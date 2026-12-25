@@ -6,11 +6,10 @@ import styles from './sameOffers.module.css';
 import { User } from '@/entities/user/model/types';
 
 interface SameOffersProps {
-  currentUser: User;
-  users: User[]; // все пользователи для поиска похожих
+  users: User[];
 }
 
-const SameOffers: React.FC<SameOffersProps> = ({ currentUser, users }) => {
+const SameOffers: React.FC<SameOffersProps> = ({ users }) => {
   const sliderRef = useRef<HTMLDivElement>(null);
   const cardsContainerRef = useRef<HTMLDivElement>(null);
 
@@ -94,34 +93,9 @@ const SameOffers: React.FC<SameOffersProps> = ({ currentUser, users }) => {
       slider.removeEventListener('scroll', handleScroll);
       resizeObserver.unobserve(slider);
     };
-  }, []);
+  }, [users.length]);
 
-  if (!currentUser || !currentUser.canTeach) {
-    return <div className={styles.userInfo}>Пользователь не найден</div>;
-  }
-
-  const { category, subcategory } = currentUser.canTeach;
-
-  const similarUsers = users
-    .filter(user => {
-      if (user._id === currentUser._id) return false;
-      if (!user.canTeach) return false;
-      const teaches = user.canTeach;
-      return teaches.category === category || teaches.subcategory === subcategory;
-    })
-    .sort((a, b) => {
-      const aScore =
-        (a.canTeach?.subcategory === subcategory ? 2 : 0) +
-        (a.canTeach?.category === category ? 1 : 0);
-      const bScore =
-        (b.canTeach?.subcategory === subcategory ? 2 : 0) +
-        (b.canTeach?.category === category ? 1 : 0);
-      return bScore - aScore;
-    });
-
-  if (similarUsers.length === 0) {
-    return <div className={styles.userInfo}>Нет похожих предложений</div>;
-  }
+  if (users.length === 0) return null;
 
   return (
     <div className={styles.sameOffers}>
@@ -141,7 +115,7 @@ const SameOffers: React.FC<SameOffersProps> = ({ currentUser, users }) => {
 
         <div ref={sliderRef} className={styles.cardsSlider}>
           <div ref={cardsContainerRef} className={styles.cards}>
-            {similarUsers.map(user => (
+            {users.map(user => (
               <div className={styles.cardWrapper} key={user._id}>
                 <UserCard {...user} />
               </div>

@@ -3,6 +3,8 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { AUTH_USER_SLICE } from './slicesName';
 import { RequestStatus } from '@/entities/auth/model/types';
 import { fetchUser, loginUser, logoutUserApi } from '../thunk/authUser';
+import { mapRegisteredUserToUser, registerUser } from './registrationSlice';
+import type { TRegisterResponse } from '@/api/skillSwapApi';
 
 export interface AuthState {
   data: User | null;
@@ -35,13 +37,19 @@ export const authSlice = createSlice({
     };
 
     const handleFulfilled = (state: AuthState, action: { payload: { user: User } }) => {
-      state.data = action.payload.user;
+      state.data = mapRegisteredUserToUser(action.payload.user);
       state.authStatus = RequestStatus.Success;
       state.userCheck = true;
     };
 
     const handleRejected = (state: AuthState) => {
       state.authStatus = RequestStatus.Failed;
+      state.userCheck = true;
+    };
+
+    const handleRegisterFulfilled = (state: AuthState, action: { payload: TRegisterResponse }) => {
+      state.data = mapRegisteredUserToUser(action.payload.user);
+      state.authStatus = RequestStatus.Success;
       state.userCheck = true;
     };
 
@@ -57,6 +65,9 @@ export const authSlice = createSlice({
       .addCase(loginUser.pending, handlePending)
       .addCase(loginUser.fulfilled, handleFulfilled)
       .addCase(loginUser.rejected, handleRejected)
+      .addCase(registerUser.pending, handlePending)
+      .addCase(registerUser.fulfilled, handleRegisterFulfilled)
+      .addCase(registerUser.rejected, handleRejected)
       .addCase(logoutUserApi.pending, handlePending)
       .addCase(logoutUserApi.fulfilled, handlelogout)
       .addCase(logoutUserApi.rejected, handleRejected);

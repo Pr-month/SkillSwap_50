@@ -4,10 +4,16 @@ import styles from './autoComplete.module.css';
 import { useClickOutside } from '@/shared/hooks/useClickOutside.ts';
 import { useDebounce } from '@/shared/hooks/useDebounce.ts';
 
-export type AutocompleteProps = Omit<TextInputProps, 'onChange'> & {
-  suggestions: string[];
+export type AutocompleteOption = {
+  id: number;
+  label: string;
+};
+
+export type AutocompleteProps = Omit<TextInputProps, 'onChange' | 'onBlur'> & {
+  suggestions: AutocompleteOption[];
   onChange?: (value: string) => void;
-  onSelect?: (value: string) => void;
+  onSelect?: (option: AutocompleteOption) => void;
+  onSearch?: (query: string) => void;
   className?: string;
   error: string;
   value: string;
@@ -15,29 +21,32 @@ export type AutocompleteProps = Omit<TextInputProps, 'onChange'> & {
 };
 
 export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
-  ({ suggestions, onChange, onSelect, value = '', className, onBlur, ...textInputProps }, ref) => {
+  (
+    { suggestions, onChange, onSelect, onSearch, value = '', className, onBlur, ...textInputProps },
+    ref,
+  ) => {
     const [isOpen, setIsOpen] = useState(false);
-    const [filteredSuggestions, setFilteredSuggestions] = useState<string[]>([]);
     const [selectedIndex, setSelectedIndex] = useState(-1);
     const containerRef = useRef<HTMLDivElement>(null);
-    const [selectionMade, setSelectionMade] = useState(false);
+    const [selectionMade, setSelectionMade] = useState(() => Boolean(value));
+    const selectionMadeRef = useRef(selectionMade);
     const debouncedInputValue = useDebounce(value, 300);
 
     useClickOutside(containerRef, () => setIsOpen(false));
 
     useEffect(() => {
-      if (debouncedInputValue && !selectionMade) {
-        const filtered = suggestions
-          .filter(item => item.toLowerCase().includes(debouncedInputValue.toLowerCase()))
-          .sort((a, b) => a.localeCompare(b));
-        setFilteredSuggestions(filtered);
-        setIsOpen(filtered.length > 0);
-      } else {
-        setFilteredSuggestions([]);
-        setIsOpen(false);
-      }
+      selectionMadeRef.current = selectionMade;
+    }, [selectionMade]);
+
+    useEffect(() => {
+      if (selectionMadeRef.current) return;
+      onSearch?.(debouncedInputValue);
+    }, [debouncedInputValue, onSearch]);
+
+    useEffect(() => {
       setSelectedIndex(-1);
-    }, [debouncedInputValue, suggestions, selectionMade]);
+      setIsOpen(!selectionMade && Boolean(value) && suggestions.length > 0);
+    }, [suggestions, selectionMade, value]);
 
     const handleInputChange = (newValue: string) => {
       if (selectionMade) {
@@ -46,17 +55,17 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
       onChange?.(newValue);
     };
 
-    const handleSelect = (suggestion: string) => {
-      onChange?.(suggestion);
-      onSelect?.(suggestion);
+    const handleSelect = (option: AutocompleteOption) => {
+      onChange?.(option.label);
+      onSelect?.(option);
       setIsOpen(false);
       setSelectedIndex(-1);
-      onBlur?.(suggestion);
+      onBlur?.(option.label);
       setSelectionMade(true);
     };
 
     const handleInputClick = () => {
-      if (!selectionMade && filteredSuggestions.length > 0) {
+      if (!selectionMade && suggestions.length > 0) {
         setIsOpen(true);
       }
     };
@@ -67,7 +76,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
       switch (e.key) {
         case 'ArrowDown':
           e.preventDefault();
-          setSelectedIndex(prev => (prev < filteredSuggestions.length - 1 ? prev + 1 : prev));
+          setSelectedIndex(prev => (prev < suggestions.length - 1 ? prev + 1 : prev));
           break;
 
         case 'ArrowUp':
@@ -78,7 +87,8 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
         case 'Enter':
           e.preventDefault();
           if (selectedIndex >= 0) {
-            handleSelect(filteredSuggestions[selectedIndex]);
+            const option = suggestions[selectedIndex];
+            if (option) handleSelect(option);
           }
           break;
 
@@ -108,14 +118,14 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
 
         {isOpen && (
           <ul className={styles.ul}>
-            {filteredSuggestions.map((suggestion, index) => (
+            {suggestions.map((option, index) => (
               <li
-                key={suggestion}
+                key={option.id}
                 className={`${styles.li} ${index === selectedIndex ? styles.selected : ''}`}
-                onClick={() => handleSelect(suggestion)}
+                onClick={() => handleSelect(option)}
                 onMouseEnter={() => setSelectedIndex(index)}
               >
-                {suggestion}
+                {option.label}
               </li>
             ))}
           </ul>

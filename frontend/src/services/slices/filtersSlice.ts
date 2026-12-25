@@ -1,11 +1,13 @@
 import { createSlice, PayloadAction, Draft } from '@reduxjs/toolkit';
 import { ExperienceOption, GenderOption } from '@/entities/user/model/types';
+import { CityOption } from '@/api/skillSwapApi';
 
 interface FiltersState {
   mode: ExperienceOption['value'];
   gender: GenderOption['value'];
   city: string[];
   skill: string[];
+  cityOptions: CityOption[];
 }
 
 const initialState: FiltersState = {
@@ -13,6 +15,7 @@ const initialState: FiltersState = {
   gender: 'any',
   city: [],
   skill: [],
+  cityOptions: [],
 };
 
 export const filtersSlice = createSlice({
@@ -28,13 +31,16 @@ export const filtersSlice = createSlice({
     setCities: (state: Draft<FiltersState>, action: PayloadAction<string[]>) => {
       state.city = action.payload;
     },
+    setCityOptions: (state: Draft<FiltersState>, action: PayloadAction<CityOption[]>) => {
+      state.cityOptions = action.payload;
+    },
     setSkills: (state: Draft<FiltersState>, action: PayloadAction<string[]>) => {
       state.skill = action.payload;
     },
     removeFilter: (
       state: Draft<FiltersState>,
       action: PayloadAction<{
-        type: keyof FiltersState;
+        type: Exclude<keyof FiltersState, 'cityOptions'>;
         value?: string;
       }>,
     ) => {
@@ -63,11 +69,14 @@ export const filtersSlice = createSlice({
         }
       }
     },
-    resetFilters: () => initialState,
+    resetFilters: (state: Draft<FiltersState>) => ({
+      ...initialState,
+      cityOptions: state.cityOptions,
+    }),
   },
 });
 
-export const { setMode, setGender, setCities, setSkills, removeFilter, resetFilters } =
+export const { setMode, setGender, setCities, setCityOptions, setSkills, removeFilter, resetFilters } =
   filtersSlice.actions;
 
 export default filtersSlice.reducer;

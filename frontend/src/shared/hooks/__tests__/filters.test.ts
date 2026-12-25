@@ -109,11 +109,16 @@ const mockState = (filters: Partial<RootState['filters']>, searchQuery = ''): Ro
     gender: 'any',
     city: [],
     skill: [],
+    cityOptions: [
+      { id: 1, name: 'Москва' },
+      { id: 2, name: 'Санкт-Петербург' },
+    ],
     ...filters,
   },
   register: {} as RootState['register'],
   exchange: {} as RootState['exchange'],
   skills: {} as RootState['skills'],
+  categories: {} as RootState['categories'],
   step: {} as RootState['step'],
   likes: {} as RootState['likes'],
   authUser: {} as RootState['authUser'],
@@ -172,9 +177,10 @@ describe('Фильтрация карточек навыков', () => {
 
   describe('Фильтрация по городу', () => {
     test('Только Москва', () => {
-      const state = mockState({ city: ['Москва'] });
+      const state = mockState({ city: ['1'] });
       const result = selectFilteredUsers(state);
       expect(result).toHaveLength(2);
+      expect(result.every(user => user.city === 'Москва')).toBe(true);
     });
   });
 
@@ -208,7 +214,7 @@ describe('Фильтрация карточек навыков', () => {
     test('Мужчины из Москвы, которые могут учить маркетингу', () => {
       const state = mockState({
         gender: 'male',
-        city: ['Москва'],
+        city: ['1'],
         mode: 'can-teach',
         skill: ['Маркетинг и реклама'],
       });

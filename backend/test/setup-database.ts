@@ -34,9 +34,10 @@ export default async function setupDatabase(): Promise<void> {
       'Проверьте ADMIN_EMAIL, ADMIN_PASSWORD и SEED_USERS_PASSWORD в тестовом окружении.',
     );
   }
+  // Команда запускается из backend/, поэтому путь не зависит от режима загрузки Jest.
   const citiesPath = resolve(
-    __dirname,
-    '../src/database/data/russian-cities.json',
+    process.cwd(),
+    'src/database/data/russian-cities.json',
   );
   readCityNames(citiesPath);
   const dataSource = new DataSource({

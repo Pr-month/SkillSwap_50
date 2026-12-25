@@ -1,6 +1,16 @@
 import { createSelector } from '@reduxjs/toolkit';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/services/store/store';
+import { User } from '@/entities/user/model/types';
+import { CityOption } from '@/api/skillSwapApi';
+
+const getAuthorCityId = (city: User['city'], cityOptions: CityOption[]): string | null => {
+  if (typeof city === 'string') {
+    const matchedCity = cityOptions.find(option => option.name === city);
+    return matchedCity ? String(matchedCity.id) : null;
+  }
+  return null;
+};
 
 // Приведение текста к нужному формату для поиска
 const cleanStringForSearch = (str: string): string => {
@@ -28,7 +38,10 @@ export const selectFilteredUsers = createSelector(
       if (filters.gender !== 'any' && user.gender !== filters.gender) return false;
 
       // 2. Фильтрация по городам
-      if (filters.city.length > 0 && !filters.city.includes(user.city)) return false;
+      if (filters.city.length > 0) {
+        const authorCityId = getAuthorCityId(user.city, filters.cityOptions ?? []);
+        if (!authorCityId || !filters.city.includes(authorCityId)) return false;
+      }
 
       // 3. Поиск по названию навыка
       let foundInCanTeach = false;

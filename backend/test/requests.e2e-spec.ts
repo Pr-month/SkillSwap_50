@@ -10,8 +10,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Server } from 'http';
 import { Request as ExpressRequest } from 'express';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-import request = require('supertest');
+import { jest } from '@jest/globals';
+import request from 'supertest';
 
 import { RequestController } from '../src/request/request.controller';
 import { RequestService } from '../src/request/request.service';
@@ -23,18 +23,10 @@ import { Skill } from '../src/skills/entities/skill.entity';
 import { Category } from '../src/categories/entities/category.entity';
 import { City } from '../src/cities/entities/city.entity';
 import { NotificationsGateway } from '../src/notifications/notifications.gateway';
+import { MailService } from '../src/mail/mail.service';
 import { AccessTokenGuard } from '../src/auth/access-token.guard';
 
 jest.setTimeout(30000);
-
-jest.mock('@nestjs/passport', () => ({
-  AuthGuard: () => class MockAuthGuard {},
-  PassportModule: { register: () => ({ module: class {} }) },
-}));
-
-jest.mock('../src/notifications/notifications.gateway', () => ({
-  NotificationsGateway: class NotificationsGateway {},
-}));
 
 interface RequestResponse {
   id: number;
@@ -51,6 +43,8 @@ describe('Requests (e2e)', () => {
   let dataSource: DataSource;
   let httpServer: Server;
   const notifyUser = jest.fn();
+  const sendNewRequestNotification = jest.fn();
+  const sendRequestStatusNotification = jest.fn();
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -71,6 +65,13 @@ describe('Requests (e2e)', () => {
       providers: [
         RequestService,
         { provide: NotificationsGateway, useValue: { notifyUser } },
+        {
+          provide: MailService,
+          useValue: {
+            sendNewRequestNotification,
+            sendRequestStatusNotification,
+          },
+        },
       ],
     })
       .overrideGuard(AccessTokenGuard)
@@ -118,6 +119,8 @@ describe('Requests (e2e)', () => {
       'TRUNCATE TABLE "requests", "skills", "categories", "users" RESTART IDENTITY CASCADE',
     );
     notifyUser.mockClear();
+    sendNewRequestNotification.mockClear();
+    sendRequestStatusNotification.mockClear();
   });
 
   async function seedTwoUsersWithSkills() {
@@ -173,6 +176,12 @@ describe('Requests (e2e)', () => {
         userB.id,
         'notificateNewRequest',
         expect.objectContaining({ requestId: body.id }),
+      );
+      expect(sendNewRequestNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: body.id,
+          receiver: expect.objectContaining({ email: userB.email }) as unknown,
+        }),
       );
     });
 
@@ -372,6 +381,13 @@ describe('Requests (e2e)', () => {
         'notificateRequestAccepted',
         expect.objectContaining({ requestId: req.id }),
       );
+      expect(sendRequestStatusNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: req.id,
+          sender: expect.objectContaining({ email: userA.email }) as unknown,
+          status: 'accepted',
+        }),
+      );
     });
 
     it('receiver can reject: status→rejected, isRead=true, sender notified', async () => {
@@ -390,6 +406,13 @@ describe('Requests (e2e)', () => {
         userA.id,
         'notificateRequestRejected',
         expect.objectContaining({ requestId: req.id }),
+      );
+      expect(sendRequestStatusNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: req.id,
+          sender: expect.objectContaining({ email: userA.email }) as unknown,
+          status: 'rejected',
+        }),
       );
     });
 

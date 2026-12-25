@@ -320,11 +320,14 @@ export const russianCities = [
   'Жигулёвск',
 ];
 
+const cityName = (city: (typeof usersData)[number]['city']) => city ?? '';
+
 export const cities = [...usersData]
-  .sort((a, b) => a.city.localeCompare(b.city))
+  .sort((a, b) => cityName(a.city).localeCompare(cityName(b.city)))
   .reduce(
     (acc, city) => {
-      acc[city.city] = [city.city];
+      const name = cityName(city.city);
+      acc[name] = [name];
       return acc;
     },
     {} as { [key: string]: readonly string[] },

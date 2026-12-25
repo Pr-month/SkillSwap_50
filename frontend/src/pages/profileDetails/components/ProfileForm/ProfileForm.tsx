@@ -1,17 +1,23 @@
 import { useState, useRef, ChangeEvent } from 'react';
 import { PasswordChangeForm } from '../../components/PasswordChangeForm/PasswordChangeForm';
 import { useDispatch, useSelector } from '@/services/store/store';
-import { updateStepTwoData } from '@/services/slices/registrationSlice';
+import { updateStepTwoData, type TFullRegistrationData } from '@/services/slices/registrationSlice';
 import { userSliceSelectors, userSliceActions } from '@/services/slices/authSlice';
 import { Button } from '@/shared/ui/button/button';
 import { russianCities } from '@/shared/lib/cities';
-import { updateProfileApi } from '@/api/skillSwapApi';
+import { getCitiesApi, updatePasswordApi, updateProfileApi } from '@/api/skillSwapApi';
+import type { User } from '@/entities/user/model/types';
 import * as yup from 'yup';
 import styles from './ProfileForm.module.css';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-
-type GenderType = 'Мужской' | 'Женский';
+import { getErrorMessage } from '@/shared/utils/errorMessage';
+import {
+  buildProfileUpdatePayload,
+  getCityIdByName,
+  type ProfileFormGender,
+  type ProfileFormValues,
+} from './profileForm.utils';
 
 const formatDateForInput = (dateString?: string) => {
   if (!dateString) return '';
@@ -32,6 +38,48 @@ const formatDateForInput = (dateString?: string) => {
     return '';
   }
 };
+
+type StoredRegistrationData = Partial<TFullRegistrationData> & Record<string, unknown>;
+
+type ProfileFormState = ProfileFormValues & {
+  email: string;
+  avatar: string;
+};
+
+const readRegistrationData = (): StoredRegistrationData => {
+  try {
+    const raw = localStorage.getItem('registrationData');
+    if (!raw) return {};
+
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as StoredRegistrationData) : {};
+  } catch {
+    return {};
+  }
+};
+
+const getInitialGender = (
+  registrationGender: TFullRegistrationData['gender'],
+  userGender: User['gender'] | undefined,
+): ProfileFormGender => {
+  if (registrationGender === 'Мужской') return 'male';
+  if (registrationGender === 'Женский') return 'female';
+  if (userGender === 'male' || userGender === 'female') return userGender;
+  return 'female';
+};
+
+const createInitialFormState = (
+  registrationData: StoredRegistrationData,
+  user: User | null,
+): ProfileFormState => ({
+  email: registrationData.email || user?.email || '',
+  name: registrationData.name || user?.name || '',
+  birthDate: formatDateForInput(registrationData.birthdate || user?.birthdayDate) || '',
+  gender: getInitialGender(registrationData.gender, user?.gender),
+  city: registrationData.city || user?.city || 'Москва',
+  about: registrationData.description || user?.description || '',
+  avatar: registrationData.avatar || (typeof user?.image === 'string' ? user.image : '') || '',
+});
 
 const profileSchema = yup.object().shape({
   name: yup
@@ -69,22 +117,16 @@ const passwordSchema = yup
   );
 
 export function ProfileForm() {
-  const { login } = useAuth();
+  const { login, user: authUser } = useAuth();
   const navigate = useNavigate();
   const dateInputRef = useRef<HTMLInputElement>(null);
   const dispatch = useDispatch();
   const user = useSelector(userSliceSelectors.selectUser);
-  const registrationData = JSON.parse(localStorage.getItem('registrationData') || '{}');
-
-  const [formData, setFormData] = useState({
-    email: registrationData?.email || user?.email || '',
-    name: registrationData?.name || user?.name || '',
-    birthDate: formatDateForInput(registrationData?.birthdate || user?.birthdayDate) || '',
-    gender: (registrationData?.gender === 'Мужской' ? 'male' : 'female') as 'male' | 'female',
-    city: registrationData?.city || user?.city || 'Москва',
-    about: registrationData?.description || user?.description || '',
-    avatar: registrationData?.avatar || user?.image || '',
-  });
+  const registrationData = readRegistrationData();
+  const [initialFormData, setInitialFormData] = useState<ProfileFormState>(() =>
+    createInitialFormState(registrationData, user),
+  );
+  const [formData, setFormData] = useState<ProfileFormState>(() => ({ ...initialFormData }));
 
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [passwordData, setPasswordData] = useState({
@@ -152,14 +194,17 @@ export function ProfileForm() {
 
     try {
       setIsLoading(true);
-      // Здесь должна быть логика обновления пароля на бэкенде
+      await updatePasswordApi({
+        currentPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword,
+      });
       setIsChangingPassword(false);
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setPasswordErrors({ currentPassword: '', newPassword: '', confirmPassword: '', form: '' });
     } catch (err) {
       setPasswordErrors(prev => ({
         ...prev,
-        form: `Ошибка ${err} при изменении пароля. Проверьте текущий пароль.`,
+        form: getErrorMessage(err, 'Не удалось изменить пароль'),
       }));
     } finally {
       setIsLoading(false);
@@ -172,37 +217,63 @@ export function ProfileForm() {
       setErrors({});
       setIsLoading(true);
 
-      const gender: GenderType = formData.gender === 'male' ? 'Мужской' : 'Женский';
+      let cityId: number | undefined;
+      if (formData.city !== initialFormData.city) {
+        const cities = await getCitiesApi(formData.city);
+        cityId = getCityIdByName(cities, formData.city);
+        if (cityId === undefined) {
+          throw new Error('Не удалось найти выбранный город');
+        }
+      }
 
-      const updatedUser = {
-        id: user?._id || registrationData?.userId,
-        name: formData.name,
-        email: formData.email,
-        birthdayDate: new Date(formData.birthDate).toISOString(),
-        gender: formData.gender,
-        city: formData.city,
-        description: formData.about,
-        image: formData.avatar,
-      };
+      const payload = buildProfileUpdatePayload(formData, initialFormData, cityId);
+      if (Object.keys(payload).length === 0) return;
 
-      // Обновляем данные в localStorage
-      const updatedRegistrationData = {
-        ...registrationData,
-        name: formData.name,
-        birthdate: new Date(formData.birthDate).toISOString(),
-        gender,
-        city: formData.city,
-        description: formData.about,
-        avatar: formData.avatar,
+      const updatedUser = await updateProfileApi(payload);
+      const storedRegistration = readRegistrationData();
+
+      const savedName = updatedUser?.name ?? formData.name;
+      const savedEmail = updatedUser?.email ?? formData.email;
+      const savedAbout = updatedUser ? (updatedUser.about ?? '') : formData.about;
+      const savedBirthDate = updatedUser?.birthdate
+        ? formatDateForInput(updatedUser.birthdate) || formData.birthDate
+        : formData.birthDate;
+      const savedGender: ProfileFormGender =
+        updatedUser?.gender === 'MALE'
+          ? 'male'
+          : updatedUser?.gender === 'FEMALE'
+            ? 'female'
+            : formData.gender;
+      const savedCity = updatedUser?.city?.name ?? formData.city;
+      const savedCityId = updatedUser?.city?.id ?? cityId ?? storedRegistration.cityId;
+      const savedAvatar =
+        updatedUser?.avatar ?? authUser?.avatar ?? storedRegistration.avatar ?? formData.avatar;
+      const savedRegistrationGender = savedGender === 'male' ? 'Мужской' : 'Женский';
+
+      const updatedRegistrationData: StoredRegistrationData = {
+        ...storedRegistration,
+        userId:
+          updatedUser?.id !== undefined
+            ? String(updatedUser.id)
+            : (storedRegistration.userId ?? user?._id),
+        email: savedEmail,
+        name: savedName,
+        birthdate: savedBirthDate,
+        gender: savedRegistrationGender,
+        city: savedCity,
+        cityId: savedCityId,
+        description: savedAbout,
+        avatar: savedAvatar,
       };
       localStorage.setItem('registrationData', JSON.stringify(updatedRegistrationData));
 
       dispatch(
         updateStepTwoData({
-          name: formData.name,
-          birthdate: new Date(formData.birthDate).toISOString(),
-          gender,
-          city: formData.city,
+          name: savedName,
+          birthdate: savedBirthDate,
+          gender: savedRegistrationGender,
+          city: savedCity,
+          cityId: savedCityId,
         }),
       );
 
@@ -210,30 +281,44 @@ export function ProfileForm() {
         dispatch(
           userSliceActions.setUserData({
             ...user,
-            ...updatedUser,
+            name: savedName,
+            email: savedEmail,
+            image: savedAvatar,
+            city: savedCity,
+            gender: savedGender,
+            birthdayDate: savedBirthDate,
+            description: savedAbout,
           }),
         );
       }
 
-      login(updatedUser);
-
-      const response = await updateProfileApi({
-        name: formData.name,
-        birthdate: new Date(formData.birthDate).toISOString(),
-        gender,
-        city: formData.city,
-        description: formData.about,
+      login({
+        id:
+          updatedUser?.id !== undefined
+            ? String(updatedUser.id)
+            : (user?._id ?? storedRegistration.userId ?? authUser?.id ?? ''),
+        name: savedName,
+        email: savedEmail,
+        avatar: savedAvatar,
+        birthdayDate: savedBirthDate,
+        city: savedCity,
+        description: savedAbout,
       });
 
-      if (!response.success) {
-        throw new Error('Ошибка при обновлении профиля');
-      }
+      const savedFormData: ProfileFormState = {
+        email: savedEmail,
+        name: savedName,
+        birthDate: savedBirthDate,
+        gender: savedGender,
+        city: savedCity,
+        about: savedAbout,
+        avatar: savedAvatar,
+      };
+      setFormData(savedFormData);
+      setInitialFormData(savedFormData);
 
-      setIsLoading(false);
       navigate('/profile/details');
     } catch (err) {
-      setIsLoading(false);
-
       if (err instanceof yup.ValidationError) {
         const newErrors = err.inner.reduce(
           (acc, curr) => {
@@ -246,20 +331,23 @@ export function ProfileForm() {
         );
         setErrors(newErrors);
       } else {
-        setErrors(prev => ({ ...prev, form: 'Ошибка при сохранении данных' }));
+        setErrors(prev => ({
+          ...prev,
+          form: getErrorMessage(err, 'Ошибка при сохранении данных'),
+        }));
         console.error('Profile update error:', err);
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const isDirty =
-    formData.name !== (registrationData?.name || user?.name) ||
-    formatDateForInput(formData.birthDate) !==
-      formatDateForInput(registrationData?.birthdate || user?.birthdayDate) ||
-    formData.gender !== (registrationData?.gender === 'Мужской' ? 'male' : 'female') ||
-    formData.city !== (registrationData?.city || user?.city) ||
-    formData.about !== (registrationData?.description || user?.description) ||
-    formData.avatar !== (registrationData?.avatar || user?.image);
+    formData.name !== initialFormData.name ||
+    formData.birthDate !== initialFormData.birthDate ||
+    formData.gender !== initialFormData.gender ||
+    formData.city !== initialFormData.city ||
+    formData.about !== initialFormData.about;
 
   return (
     <div className={styles.profileForm}>

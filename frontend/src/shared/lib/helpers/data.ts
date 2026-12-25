@@ -1,18 +1,5 @@
-//Функция расчета и простановки окончания в возрасте
-export const calculateAge = (birthdate: string): string => {
-  const today = new Date();
-  const birthDate = new Date(birthdate);
-
-  if (isNaN(birthDate.getTime())) {
-    return 'возраст неизвестен';
-  }
-
-  let age = today.getFullYear() - birthDate.getFullYear();
-  const monthDiff = today.getMonth() - birthDate.getMonth();
-
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-    age--;
-  }
+/** Подставляет правильное окончание для числового возраста. */
+export const formatAge = (age: number): string => {
   const lastDigit = age % 10;
   const lastTwoDigits = age % 100;
 
@@ -30,4 +17,23 @@ export const calculateAge = (birthdate: string): string => {
     default:
       return `${age} лет`;
   }
+};
+
+//Функция расчета и простановки окончания в возрасте
+export const calculateAge = (birthdate: string): string => {
+  const today = new Date();
+  const birthDate = new Date(birthdate);
+
+  if (isNaN(birthDate.getTime())) {
+    return 'возраст неизвестен';
+  }
+
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+    age--;
+  }
+
+  return formatAge(age);
 };

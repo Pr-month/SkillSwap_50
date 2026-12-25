@@ -1,5 +1,6 @@
 export type City = {
-  readonly [key: string]: readonly string[];
+  id: number;
+  name: string;
 };
 
 export type SkillsCategories = {
