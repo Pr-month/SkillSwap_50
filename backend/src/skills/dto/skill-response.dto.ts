@@ -4,7 +4,7 @@ export class SkillResponseDto {
   description!: string | null;
   skillImages!: string[] | null;
   authorId!: number;
-  likedByUserIds!: string[] | null;
+  likedByUserIds!: number[] | null;
 }
 
 export class PaginatedSkillsResponseDto {

@@ -13,6 +13,31 @@
   gap: 24px;
 }
 
+.exchangeSkills {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-bottom: 24px;
+}
+
+.exchangeButtons {
+  display: flex;
+  gap: 20px;
+}
+
+.exchangeMessage {
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.exchangeError {
+  margin-bottom: 16px;
+  color: var(--color-error);
+  text-align: center;
+}
+
 .error,
 .loading {
   max-width: 1368px;
