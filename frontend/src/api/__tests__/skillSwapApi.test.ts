@@ -4,6 +4,7 @@ import {
   getCurrentUserApi,
   getSimilarUsersApi,
   getSkillByIdApi,
+  getSkillsByAuthorApi,
   getSkillsApi,
   getUserByIdApi,
   getUsersApi,
@@ -11,6 +12,7 @@ import {
   logoutUserApi,
   removeSkillFromFavoriteApi,
   registerUserApi,
+  updateSkillApi,
   updateProfileApi,
   uploadImageApi,
   uploadImagesApi,
@@ -235,6 +237,100 @@ describe('skillSwapApi', () => {
 
     await expect(removeSkillFromFavoriteApi(42)).rejects.toThrow(
       'Не удалось убрать навык из избранного',
+    );
+  });
+
+  test('читает навыки автора со всех страниц GET /skills', async () => {
+    document.cookie = 'accessToken=my-skills-token; path=/';
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      id: index + 1,
+      name: `Навык ${index + 1}`,
+      description: 'Описание навыка',
+      skillImages: null,
+      authorId: index === 0 ? 7 : 8,
+      likedByUserIds: [],
+    }));
+    const secondPage = {
+      id: 101,
+      name: 'Последний навык',
+      description: 'Описание навыка',
+      skillImages: null,
+      authorId: 7,
+      likedByUserIds: [],
+    };
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ skills: firstPage, total: 101, offset: 0, limit: 100 }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ skills: [secondPage], total: 101, offset: 100, limit: 100 }),
+          { status: 200 },
+        ),
+      );
+
+    await expect(getSkillsByAuthorApi(7)).resolves.toEqual([firstPage[0], secondPage]);
+
+    const [firstUrl, firstOptions] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [secondUrl] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(firstUrl).toBe(`${API_BASE_URL}/skills?offset=0&limit=100`);
+    expect(secondUrl).toBe(`${API_BASE_URL}/skills?offset=100&limit=100`);
+    expect(firstOptions.headers).toMatchObject({
+      Authorization: 'Bearer my-skills-token',
+    });
+  });
+
+  test('не запрашивает навыки без id автора', async () => {
+    await expect(getSkillsByAuthorApi('')).resolves.toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('обновляет навык по PATCH /skills/:id без категории', async () => {
+    document.cookie = 'accessToken=edit-skill-token; path=/';
+    const skill = {
+      id: 42,
+      name: 'Новое название',
+      description: 'Новое описание навыка',
+      skillImages: ['/uploads/new.png'],
+      authorId: 7,
+      likedByUserIds: [],
+    };
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [skill], total: 1, offset: 0, limit: 1 }), {
+        status: 200,
+      }),
+    );
+    const changes = {
+      name: 'Новое название',
+      description: 'Новое описание навыка',
+      skillImages: ['/uploads/new.png'],
+    };
+
+    await expect(updateSkillApi(42, changes)).resolves.toEqual(skill);
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE_URL}/skills/42`);
+    expect(options.method).toBe('PATCH');
+    expect(options.headers).toMatchObject({
+      Authorization: 'Bearer edit-skill-token',
+      'Content-Type': 'application/json;charset=utf-8',
+    });
+    expect(JSON.parse(String(options.body))).toEqual(changes);
+    expect(JSON.parse(String(options.body))).not.toHaveProperty('categoryId');
+  });
+
+  test('отклоняет ответ PATCH /skills/:id с пустым списком', async () => {
+    document.cookie = 'accessToken=edit-skill-token; path=/';
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ skills: [], total: 0, offset: 0, limit: 1 }), {
+        status: 200,
+      }),
+    );
+
+    await expect(updateSkillApi(42, { name: 'Новое название' })).rejects.toThrow(
+      'Не удалось обновить навык',
     );
   });
 
