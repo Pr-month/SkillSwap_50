@@ -1,0 +1,33 @@
+.category {
+  margin-bottom: 40px;
+}
+
+.categoryHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.customButton {
+  width: 187px;
+}
+
+.usersGrid {
+  display: grid;
+
+  /*
+   * auto-fill (а не auto-fit) сохраняет пустые колонки, поэтому одна или две
+   * карточки занимают только свои колонки и не растягиваются на всю строку.
+   * При этом на десктопе остаётся три карточки в ряд.
+   */
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 24px;
+}
+
+/* Адаптивная верстка для сетки пользователей */
+@media (max-width: 767px) {
+  .usersGrid {
+    grid-template-columns: 1fr;
+  }
+}
